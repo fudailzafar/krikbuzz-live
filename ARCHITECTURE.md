@@ -32,7 +32,18 @@ flowchart LR
 
 **`seq` and `round`:** the demo match loops forever. `seq` keeps increasing across loops, so a reconnecting client always knows what it missed. `round` counts the loops, so over 3 of one loop is separate from over 3 of the next.
 
+## Auth
+
+- Passwords are hashed with scrypt and a random salt.
+- Login returns a signed token (JWT) that lasts 7 days. It holds only the user id.
+- The role is read from the database on every request, so removing an admin takes effect at once. This costs one small query per request.
+- Admins are created only from server environment variables.
+- After 10 wrong passwords for an email from one IP address, login is blocked for 15 minutes.
+
 ## Trade-offs
+
+- **Token in `localStorage`:** the contract asks for Bearer tokens, and this keeps fans logged in after a reload. The risk is that an injected script could read it, so user text is only ever rendered as text, never as HTML. Logging out removes the token from the browser but doesn't cancel it on the server.
+- **Login limits in memory:** they reset on restart and aren't shared between instances. More instances would keep them in Redis.
 
 - **One process:** the API, hub and simulator share a server. It is simple and fast, but one server limits how many fans can connect. More instances would need Redis pub/sub and a single simulator.
 - **Plain `ws`, not Socket.IO:** the required contract is a plain WebSocket at `/ws`.

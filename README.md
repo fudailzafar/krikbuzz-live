@@ -26,15 +26,24 @@ Open http://localhost:5173.
 
 Migrations run when the server starts.
 
+`.env.example` explains each variable. In production, `DATABASE_URL` and `JWT_SECRET` are required and the server won't start without them.
+
 ## Test logins
 
-Added with authentication.
+Created when the server starts, from the `ADMIN_*` and `FAN_*` variables. With the values in `.env.example`, these work locally:
+
+| Role | Email | Password |
+|---|---|---|
+| Fan | `fan@krikbuzz.test` | `local-fan-pass` |
+| Admin | `admin@krikbuzz.test` | `local-admin-pass` |
+
+Anyone can also sign up as a fan. Signup can't create an admin.
 
 ## Feature status
 
 | | Feature | Status |
 |---|---|---|
-| M1 | Auth and roles | Tables only |
+| M1 | Auth and roles | Built. The first admin-only route arrives with the simulator |
 | M2 | Live feed | Tables only |
 | M3 | Realtime | Not started |
 | M4 | Predictions | Tables only |
@@ -47,3 +56,4 @@ Added with authentication.
 | Date | Tool | Used for |
 |---|---|---|
 | 23 Dec | Claude Code | Planning the stack and schedule. Wrote the project setup, database schema, health check and tests from that plan. |
+| 23 Dec | Claude Code | Wrote signup, login, role checks, the sign-in screen and their tests. |
