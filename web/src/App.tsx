@@ -1,26 +1,38 @@
-import { useEffect, useState } from "react";
-
-type ServerState = "checking" | "online" | "offline";
-
-const LABEL: Record<ServerState, string> = {
-  checking: "Connecting to the server…",
-  online: "Server is online. The live scoreboard is coming next.",
-  offline: "Can't reach the server. Refresh to try again.",
-};
+import { AuthForm } from "./AuthForm";
+import { useSession } from "./useSession";
 
 export function App() {
-  const [server, setServer] = useState<ServerState>("checking");
-
-  useEffect(() => {
-    fetch("/api/health")
-      .then((res) => setServer(res.ok ? "online" : "offline"))
-      .catch(() => setServer("offline"));
-  }, []);
+  const { status, user, restore, signIn, signOut } = useSession();
 
   return (
-    <main>
-      <h1>Krikbuzz Live</h1>
-      <p role="status">{LABEL[server]}</p>
-    </main>
+    <>
+      <header>
+        <h1>Krikbuzz Live</h1>
+        {user && (
+          <div className="account">
+            <span>
+              {user.name}
+              {user.role === "admin" && " (admin)"}
+            </span>
+            <button type="button" onClick={signOut}>
+              Log out
+            </button>
+          </div>
+        )}
+      </header>
+      <main>
+        {status === "loading" && <p role="status">Loading…</p>}
+        {status === "error" && (
+          <div role="alert">
+            <p>Can't reach the server. You're still logged in.</p>
+            <button type="button" onClick={restore}>
+              Try again
+            </button>
+          </div>
+        )}
+        {status === "signedOut" && <AuthForm onSubmit={signIn} />}
+        {status === "signedIn" && <p>You're logged in. The live scoreboard is coming next.</p>}
+      </main>
+    </>
   );
 }
