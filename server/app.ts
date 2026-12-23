@@ -1,12 +1,20 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { sql } from "drizzle-orm";
-import express, { type ErrorRequestHandler, type Express } from "express";
+import express, { type Express } from "express";
+import { authRoutes } from "./auth/routes.js";
+import { createTokens } from "./auth/token.js";
 import type { Db } from "./db/client.js";
+import { handleErrors, HttpError } from "./errors.js";
 
-export function createApp(db: Db, webDir = path.resolve("dist/web")): Express {
+type AppOptions = { db: Db; jwtSecret: string; webDir?: string };
+
+export function createApp({ db, jwtSecret, webDir = path.resolve("dist/web") }: AppOptions): Express {
+  const tokens = createTokens(jwtSecret);
   const app = express();
   app.disable("x-powered-by");
+  // The host puts one proxy in front of us. This makes req.ip the visitor's address.
+  app.set("trust proxy", 1);
   app.use(express.json({ limit: "16kb" }));
 
   app.get("/api/health", async (_req, res) => {
@@ -19,8 +27,10 @@ export function createApp(db: Db, webDir = path.resolve("dist/web")): Express {
     }
   });
 
-  app.use("/api", (_req, res) => {
-    res.status(404).json({ error: "Not found" });
+  app.use("/api/auth", authRoutes(db, tokens));
+
+  app.use("/api", () => {
+    throw new HttpError(404, "Not found");
   });
 
   // In production this server also serves the built web app.
@@ -29,14 +39,6 @@ export function createApp(db: Db, webDir = path.resolve("dist/web")): Express {
     app.get("/{*path}", (_req, res) => res.sendFile(path.join(webDir, "index.html")));
   }
 
-  const onError: ErrorRequestHandler = (err, _req, res, next) => {
-    if (res.headersSent) return next(err);
-    // Express marks bad input, such as broken JSON, with a 4xx status.
-    const status = typeof err?.status === "number" && err.status < 500 ? err.status : 500;
-    if (status === 500) console.error(err);
-    res.status(status).json({ error: status === 500 ? "Something went wrong" : "Invalid request" });
-  };
-  app.use(onError);
-
+  app.use(handleErrors);
   return app;
 }

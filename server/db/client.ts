@@ -36,10 +36,8 @@ export async function openPglite(dataDir?: string): Promise<DbHandle> {
   return { db: db as unknown as Db, close: () => client.close() };
 }
 
-export async function openDatabase(url: string | undefined): Promise<DbHandle> {
+export async function openDatabase(url: string | undefined, isProduction: boolean): Promise<DbHandle> {
   if (url) return openPostgres(url);
-  if (process.env.NODE_ENV === "production" || process.env.RAILWAY_ENVIRONMENT) {
-    throw new Error("DATABASE_URL is required in production");
-  }
+  if (isProduction) throw new Error("DATABASE_URL is required in production");
   return openPglite(".data/pglite");
 }

@@ -1,6 +1,8 @@
 import type { AddressInfo } from "node:net";
 import type { Express } from "express";
 
+export const TEST_SECRET = "only-used-by-tests".repeat(2);
+
 /** Starts the app on a free port and returns its address. */
 export async function listen(app: Express) {
   const server = app.listen(0);

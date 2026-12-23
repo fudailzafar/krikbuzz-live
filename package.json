@@ -11,7 +11,7 @@
     "dev:server": "tsx watch --env-file-if-exists=.env server/index.ts",
     "dev:web": "vite",
     "build": "vite build && tsc -p tsconfig.server.json",
-    "start": "node dist/server/index.js",
+    "start": "node --env-file-if-exists=.env dist/server/index.js",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate"
@@ -19,8 +19,10 @@
   "dependencies": {
     "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",
+    "jose": "^6.3.1",
     "pg": "^8.23.1",
-    "ws": "^8.23.4"
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
