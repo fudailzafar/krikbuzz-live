@@ -42,6 +42,14 @@ export function nextOver(balls: readonly BallMessage[]): Over | null {
 
 export type OverResult = { state: "open" | "live" | "notPlayed" } | { state: "done"; runs: number };
 
+/** Balls left before the next over starts and predictions for it lock. */
+export function ballsToLock(balls: readonly BallMessage[], next: Over): number {
+  const last = balls.at(-1);
+  if (!last || last.innings !== next.innings || last.over + 1 !== next.over) return 0;
+  const own = balls.filter((ball) => ball.innings === last.innings && ball.over === last.over);
+  return BALLS_PER_OVER - own.filter((ball) => ball.isLegal).length;
+}
+
 /** How an over went, worked out from the balls already on screen. */
 export function overResult(balls: readonly BallMessage[], { innings, over }: Over): OverResult {
   const last = balls.at(-1);
@@ -153,8 +161,8 @@ export function Predictions({ matchId, balls, user, onLogIn }: Props) {
           </p>
           {!chosen && (
             <p className="muted small">
-              Locks when the over starts. You can't change your pick. 10 points for the right range, 3
-              for the one next to it.
+              {lockText(ballsToLock(balls, next))} You can't change your pick. 10 points for the right
+              range, 3 for the one next to it.
             </p>
           )}
         </>
@@ -185,6 +193,9 @@ export function Predictions({ matchId, balls, user, onLogIn }: Props) {
     </section>
   );
 }
+
+const lockText = (left: number) =>
+  left > 0 ? `Locks in ${left} ball${left === 1 ? "" : "s"}.` : "Locks when the over starts.";
 
 const isSameOver = (a: Over, b: Over) => a.innings === b.innings && a.over === b.over;
 
@@ -218,7 +229,6 @@ export function LeaderboardPanel({ rows, user }: { rows: Leaderboard; user: User
             <tr>
               <th scope="col">Rank</th>
               <th scope="col">Fan</th>
-              <th scope="col">Overs</th>
               <th scope="col">Points</th>
             </tr>
           </thead>
@@ -230,7 +240,6 @@ export function LeaderboardPanel({ rows, user }: { rows: Leaderboard; user: User
                   {row.name}
                   {row.userId === user?.id && " (you)"}
                 </th>
-                <td>{row.overs}</td>
                 <td>{row.points}</td>
               </tr>
             ))}

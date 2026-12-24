@@ -26,39 +26,44 @@ export function App() {
   return (
     <>
       <header>
-        <h1>Krikbuzz Live</h1>
-        {status === "signedIn" && (
-          <div className="account">
-            <span>
-              {user.name}
-              {user.role === "admin" && " (admin)"}
-            </span>
-            <button type="button" onClick={signOut}>
-              Log out
+        <div>
+          <h1>
+            <img src="/favicon.svg" alt="" width="28" height="28" />
+            Krikbuzz Live
+          </h1>
+          {status === "signedIn" && (
+            <div className="account">
+              <span>
+                {user.name}
+                {user.role === "admin" && " (admin)"}
+              </span>
+              <button type="button" onClick={signOut}>
+                Log out
+              </button>
+            </div>
+          )}
+          {status === "signedOut" && (
+            <button
+              type="button"
+              onClick={() => {
+                returnTo.current = "score";
+                setShowLogin(true);
+              }}
+            >
+              Log in
             </button>
-          </div>
-        )}
-        {status === "signedOut" && (
-          <button
-            type="button"
-            aria-expanded={showLogin}
-            onClick={() => {
-              returnTo.current = "score";
-              setShowLogin(!showLogin);
-            }}
-          >
-            Log in
-          </button>
-        )}
-        {status === "error" && (
-          <button type="button" onClick={restore}>
-            Can't load your account. Try again
-          </button>
-        )}
+          )}
+          {status === "error" && (
+            <button type="button" onClick={restore}>
+              Can't load your account. Try again
+            </button>
+          )}
+        </div>
       </header>
       <main>
         {status === "signedOut" && showLogin && (
           <AuthForm
+            onClose={() => setShowLogin(false)}
             onSubmit={async (mode, credentials) => {
               await signIn(mode, credentials);
               loggedInHere.current = true;
@@ -72,9 +77,6 @@ export function App() {
           onLogIn={(section) => {
             returnTo.current = section;
             setShowLogin(true);
-            scrollTo({ top: 0 });
-            // Already open, so it won't take the focus by itself.
-            document.getElementById("login-email")?.focus();
           }}
         />
       </main>

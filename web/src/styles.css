@@ -1,85 +1,109 @@
+/* The reasons behind these choices are in DESIGN.md. */
+@font-face {
+  font-family: "Anek Latin";
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  src: url("./fonts/anek-latin.woff2") format("woff2");
+}
+
 :root {
   color-scheme: light dark;
-  --text: light-dark(#16201b, #eef3f0);
-  --muted: light-dark(#56625c, #a3b0a9);
-  --page: light-dark(#f4f6f5, #101512);
-  --surface: light-dark(#ffffff, #1a211d);
-  --border: light-dark(#848f89, #6d7a73);
-  --line: light-dark(#dde3e0, #2c3530);
-  --accent: light-dark(#0b6b3a, #5fd493);
-  --on-accent: light-dark(#ffffff, #06250f);
-  --error: light-dark(#b3261e, #ffb4ab);
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+
+  /* Page: a pale outfield by day, a floodlit sky by night */
+  --page: light-dark(#edf2ec, #0f1a2a);
+  --surface: light-dark(#ffffff, #182538);
+  --text: light-dark(#13251c, #edf2f7);
+  --muted: light-dark(#526359, #a5b4c6);
+  --line: light-dark(#d9e2da, #29384e);
+  --border: light-dark(#7a8a80, #71829a);
+  --accent: light-dark(#0b5a3a, #7ed3a5);
+  --on-accent: light-dark(#ffffff, #062417);
+  --error: light-dark(#a81c2b, #ff9d9d);
+  --six-text: light-dark(#7a5600, #f3c650);
+
+  /* Scoreboard: painted green, the same day and night */
+  --board: #0d5237;
+  --plate: #083a26;
+  --board-text: #ffffff;
+  --board-muted: #bcd8c9;
+
+  /* Balls. Red means a wicket, gold means a six. Neither decorates anything else. */
+  --leather: #b3202c;
+  --gold: #f3c650;
+  --on-gold: #2b1d00;
+
+  --radius: 0.375rem;
+  --strip: 2.75rem;
+  --quick: 160ms ease-out;
+
+  font-family: "Anek Latin", system-ui, sans-serif;
+  font-synthesis: none;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
   color: var(--text);
   background: var(--page);
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
   box-sizing: border-box;
 }
 
-body {
+body,
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ol,
+ul {
   margin: 0;
 }
 
-header,
-main {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 1rem;
-}
-
-header,
-.account {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 0.75rem;
-}
-
-.account {
-  min-width: 0;
-  overflow-wrap: anywhere;
+ol,
+ul {
+  padding: 0;
+  list-style: none;
 }
 
 h1,
 h2 {
-  margin: 0;
   font-size: 1.25rem;
-  line-height: 1.3;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
 }
 
-.card {
-  display: grid;
-  gap: 1rem;
-  max-width: 24rem;
-  margin: 1rem auto;
-  padding: 1.25rem;
-  border-radius: 0.75rem;
-  background: var(--surface);
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
 }
 
-label {
-  display: grid;
-  gap: 0.25rem;
-  font-weight: 500;
+a {
+  color: var(--accent);
 }
 
 input,
 button {
   min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem 0.875rem;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius);
   font: inherit;
   color: inherit;
   background: transparent;
 }
 
 button {
+  font-weight: 600;
   cursor: pointer;
+  transition: transform var(--quick);
+}
+
+button:active:not([aria-disabled="true"], :disabled) {
+  transform: scale(0.97);
 }
 
 button:disabled,
@@ -88,14 +112,28 @@ button[aria-disabled="true"] {
   cursor: default;
 }
 
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
+/* The browser focuses a whole section after a jump. The jump itself is the feedback. */
+section:focus {
+  outline: none;
+}
+
+/* Keeps a section's title clear of the bars above when jumping to it. */
+section {
+  scroll-margin-top: calc(var(--strip) + 3.75rem);
+}
+
 .primary {
   border-color: transparent;
-  font-weight: 600;
   color: var(--on-accent);
   background: var(--accent);
 }
@@ -105,15 +143,14 @@ button[aria-disabled="true"] {
   color: var(--accent);
 }
 
-.hint,
-.error {
-  margin: 0;
-  font-size: 0.875rem;
+.muted {
+  color: var(--muted);
 }
 
-.hint {
-  margin-top: -0.75rem;
-  color: var(--muted);
+.small,
+.hint,
+.error {
+  font-size: 0.875rem;
 }
 
 .error {
@@ -129,33 +166,13 @@ button[aria-disabled="true"] {
   position: absolute;
 }
 
-h3 {
-  margin: 0;
-  font-size: 0.875rem;
-}
-
-main {
-  display: grid;
-  gap: 1rem;
-}
-
-/* Lets long names shrink instead of widening the page. */
-main > * {
-  min-width: 0;
-}
-
-main p,
-dl,
-dd {
-  margin: 0;
-}
-
-.panel {
-  display: grid;
-  gap: 0.75rem;
-  padding: 1rem;
-  border-radius: 0.75rem;
-  background: var(--surface);
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .row {
@@ -165,61 +182,192 @@ dd {
   gap: 0.75rem;
 }
 
-.row h2 {
-  font-size: 1rem;
+/* Header and scoreboard: one green block */
+
+header,
+.board {
+  color: var(--board-text);
+  background: var(--board);
 }
 
-.muted {
-  color: var(--muted);
+:is(header, .board) :focus-visible {
+  outline-color: var(--board-text);
+}
+
+/* Overlaps the header by a hair, as some screens show a line where the two meet. */
+.board {
+  margin-top: -1px;
+}
+
+header > div,
+.board-inner,
+.match,
+.page-note {
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+header > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.5rem;
+}
+
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+header button {
+  border-color: var(--board-muted);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-note {
+  margin-block: 1rem;
+}
+
+.board-inner {
+  display: grid;
+  gap: 1rem;
+  padding-block: 0.5rem 1.25rem;
+}
+
+.board-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--board-muted);
+}
+
+.board-top h2 {
+  font-size: 1rem;
+  font-weight: 500;
 }
 
 .badge {
+  display: flex;
   flex: none;
-  padding: 0.125rem 0.625rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  font-size: 0.875rem;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--board-text);
 }
 
-.badge.live {
-  border-color: transparent;
-  font-weight: 600;
-  color: var(--on-accent);
-  background: var(--accent);
+.badge.live::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--board-text);
 }
 
-.scoreboard .batting-team {
-  margin-bottom: -0.75rem;
-  font-weight: 600;
+.notice {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  color: var(--on-gold);
+  background: var(--gold);
+}
+
+.board-score {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.batting-team,
+.situation {
+  grid-column: 1 / -1;
+}
+
+.batting-team {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .score {
-  font-size: 2.75rem;
-  font-weight: 700;
-  line-height: 1.1;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 4rem;
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1;
 }
 
-.score,
-.crease dd,
-.ball-number,
-td {
-  font-variant-numeric: tabular-nums;
+.slash {
+  font-size: 0.75em;
+  font-weight: 500;
+  color: var(--board-muted);
 }
 
-.overs {
+.plates {
+  display: flex;
+  gap: 3px;
+  perspective: 20rem;
+}
+
+.plate {
+  display: grid;
+  place-items: center;
+  width: 0.68em;
+  /* The font sits high in its line, so this centres the digits by eye. */
+  padding-block: 0.14em 0.02em;
+  border-radius: 0.25rem;
+  background: var(--plate);
+  transform-origin: top;
+  animation: hang 260ms ease-out;
+}
+
+@keyframes hang {
+  from {
+    transform: rotateX(-80deg);
+  }
+}
+
+.score-side {
+  line-height: 1.35;
+  color: var(--board-muted);
+}
+
+.score-side strong {
+  font-size: 1.125rem;
+  color: var(--board-text);
+}
+
+.situation {
   font-size: 1.25rem;
-  font-weight: 400;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
-.result {
-  font-weight: 600;
+.situation span {
+  display: block;
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--board-muted);
 }
 
 .crease {
   display: grid;
+  align-content: center;
   gap: 0.25rem;
-  padding-block: 0.75rem;
-  border-block: 1px solid var(--line);
 }
 
 .crease > div {
@@ -228,87 +376,457 @@ td {
   gap: 1rem;
 }
 
+.crease dd {
+  flex: none;
+  color: var(--board-muted);
+}
+
+.crease dd strong {
+  font-size: 1.125rem;
+  color: var(--board-text);
+}
+
 .crease .bowler {
-  color: var(--muted);
+  margin-top: 0.25rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgb(255 255 255 / 0.2);
+}
+
+.crease .out {
+  color: var(--board-muted);
+}
+
+.board-over {
+  display: grid;
+  align-content: center;
+  gap: 0.5rem;
+}
+
+.board-over h3 {
+  font-weight: 500;
+  color: var(--board-muted);
 }
 
 .over {
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem;
-  min-height: 2.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
-.mark {
+/* A ball: one shape everywhere. The number or letter carries the meaning, colour backs it up. */
+
+.mark,
+.slot {
   display: grid;
+  flex: none;
   place-items: center;
   min-width: 2.25rem;
   height: 2.25rem;
-  padding-inline: 0.375rem;
-  border: 1px solid var(--border);
   border-radius: 999px;
-  font-size: 0.875rem;
-  font-weight: 600;
 }
 
-.mark.boundary {
+.mark {
+  justify-self: center;
+  padding: 0.12em 0.375rem 0;
+  border: 1.5px solid currentColor;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.mark.four {
   border-color: transparent;
   color: var(--on-accent);
   background: var(--accent);
 }
 
-.mark.wicket {
+.mark.six {
   border-color: transparent;
-  color: var(--surface);
-  background: var(--error);
+  color: var(--on-gold);
+  background: var(--gold);
 }
 
-strong.boundary {
+.mark.wicket {
+  border-color: transparent;
+  color: #ffffff;
+  background: var(--leather);
+}
+
+:is(.board, .strip) .mark.four {
+  color: var(--board);
+  background: var(--board-text);
+}
+
+:is(.board, .strip) .mark.wicket {
+  border-color: var(--board-text);
+}
+
+.slot {
+  border: 1.5px dashed rgb(255 255 255 / 0.45);
+}
+
+.last-ball {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.625rem;
+  min-height: 3.25rem;
+  align-content: start;
+  color: var(--board-muted);
+}
+
+.last-ball strong {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--board-text);
+}
+
+.last-ball:not(.plain) strong {
+  animation: event 240ms ease-out;
+}
+
+.last-ball.six strong {
+  color: var(--gold);
+}
+
+@keyframes event {
+  from {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+/* Bars that stay on screen */
+
+.strip {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 2;
+  height: var(--strip);
+  color: var(--board-text);
+  background: var(--board);
+  visibility: hidden;
+  transform: translateY(-100%);
+  transition:
+    transform var(--quick),
+    visibility var(--quick);
+}
+
+.strip.shown {
+  visibility: visible;
+  transform: none;
+}
+
+.strip > div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 72rem;
+  height: 100%;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+.strip strong {
+  font-size: 1.25rem;
+}
+
+.strip .mark {
+  min-width: 1.75rem;
+  height: 1.75rem;
+  margin-left: auto;
+  font-size: 0.875rem;
+}
+
+/* Where a new tab scrolls to: the board just gone, the tab's title in view. */
+.board-end {
+  scroll-margin-top: calc(var(--strip) - 1px);
+}
+
+.tabs {
+  position: sticky;
+  top: var(--strip);
+  z-index: 1;
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.tabs button {
+  flex: 1;
+  padding-inline: 0.25rem;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+}
+
+.tabs button[aria-current] {
+  color: var(--accent);
+  box-shadow: inset 0 -3px var(--accent);
+}
+
+.tabs button:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Sections below the board */
+
+.match {
+  padding-block: 0.5rem 2rem;
+  padding-inline: 0;
+}
+
+.match,
+.match div:is(.column-main, .column-side, .view-live, .view-chat, .view-ask, .play) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.5rem;
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--surface);
+}
+
+@media (max-width: 59.99rem) {
+  .match[data-tab="live"] :is(.view-scorecard, .view-chat, .view-ask),
+  .match[data-tab="scorecard"] :is(.view-live, .view-chat, .view-ask),
+  .match[data-tab="chat"] :is(.view-live, .view-scorecard, .view-ask),
+  .match[data-tab="ask"] :is(.view-live, .view-scorecard, .view-chat) {
+    display: none !important;
+  }
+}
+
+/* Predictions */
+
+.buckets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.buckets button {
+  min-height: 3.5rem;
+  border-width: 1.5px;
+  border-color: var(--accent);
+  font-size: 1.25rem;
+  font-weight: 700;
   color: var(--accent);
 }
 
-strong.wicket,
-.out {
-  color: var(--error);
+.buckets button[aria-pressed="true"] {
+  color: var(--on-accent);
+  background: var(--accent);
+  opacity: 1;
 }
+
+.results li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+/* Runs in each over */
+
+.chart-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+
+.chart {
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  touch-action: pan-y;
+}
+
+.plot {
+  position: relative;
+  isolation: isolate;
+  height: 7rem;
+  margin-top: 1.375rem;
+  padding-inline: 1px;
+  border-bottom: 1px solid var(--border);
+}
+
+.bar {
+  position: absolute;
+  inset: auto 1px 0;
+  border-radius: 3px 3px 0 0;
+  background: color-mix(in srgb, var(--accent) 65%, var(--surface));
+}
+
+.picked .bar {
+  background: var(--accent);
+}
+
+.wickets {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  padding-top: 0.15em;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffffff;
+  background: var(--leather);
+  translate: -50%;
+}
+
+.tick {
+  position: absolute;
+  inset-inline: 0;
+  height: 3px;
+  background: var(--text);
+  outline: 1px solid var(--surface);
+}
+
+.axis {
+  display: block;
+  height: 1.25rem;
+  padding-top: 0.25rem;
+  font-size: 0.75rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.legend li::before {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.key-bar::before {
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.legend .key-tick::before {
+  height: 3px;
+  background: var(--text);
+}
+
+.key-wicket::before {
+  border-radius: 50%;
+  background: var(--leather);
+}
+
+/* Ball by ball */
 
 .feed {
   display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
-.feed li {
+.ball {
   display: grid;
-  grid-template-columns: 2.75rem 1fr;
-  gap: 0.5rem;
-  padding-block: 0.625rem;
+  grid-template-columns: 2.25rem 2.5rem 1fr;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3.25rem;
+  padding-block: 0.5rem;
   border-top: 1px solid var(--line);
 }
 
 .ball-number {
+  font-weight: 600;
+}
+
+.feed .mark.plain {
+  border-color: var(--border);
+}
+
+.feed .line {
+  display: block;
   color: var(--muted);
 }
 
+strong.four {
+  color: var(--accent);
+}
+
+strong.six {
+  color: var(--six-text);
+}
+
+strong.wicket {
+  color: var(--error);
+}
+
+.over-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  margin-inline: -1rem;
+  padding: 0.5rem 1rem;
+  background: var(--page);
+}
+
+.over-end strong:last-child {
+  margin-left: auto;
+}
+
+/* Summaries */
+
+.summary {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 65ch;
+}
+
+.summary + .summary {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.summary ul {
+  display: grid;
+  gap: 0.375rem;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.summary li::marker {
+  color: var(--accent);
+}
+
+/* Scorecard and leaderboard */
+
 summary {
   padding-block: 0.625rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
-}
-
-table + p {
-  padding-block: 0.5rem;
-  font-size: 0.875rem;
 }
 
 th,
@@ -324,6 +842,8 @@ th:first-child {
 }
 
 thead th {
+  border-top: 0;
+  font-size: 0.875rem;
   font-weight: 400;
   color: var(--muted);
 }
@@ -332,50 +852,21 @@ tbody th {
   font-weight: 500;
 }
 
-.small {
+tbody th .small {
   display: block;
   font-weight: 400;
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+.figures td:nth-child(2) {
+  font-weight: 700;
 }
 
-.buckets {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.5rem;
+.figures :is(th, td):not(:first-child) {
+  width: 3.25rem;
 }
 
-.buckets button {
-  font-weight: 600;
-}
-
-.buckets button[aria-pressed="true"] {
-  border-color: transparent;
-  color: var(--on-accent);
-  background: var(--accent);
-  opacity: 1;
-}
-
-.results {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.results li {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
+.figures + p {
   padding-block: 0.5rem;
-  border-top: 1px solid var(--line);
 }
 
 .leaderboard th[scope="row"],
@@ -385,15 +876,21 @@ tbody th {
   overflow-wrap: anywhere;
 }
 
+.leaderboard td:last-child {
+  font-weight: 700;
+}
+
 .leaderboard .me {
   color: var(--accent);
 }
+
+/* Chat and questions */
 
 .messages {
   display: grid;
   align-content: start;
   gap: 0.75rem;
-  height: 18rem;
+  height: max(18rem, 100dvh - 19rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-block: 0.75rem;
@@ -434,131 +931,139 @@ tbody th {
 }
 
 .examples button {
-  font-size: 0.875rem;
+  border-color: transparent;
+  font-weight: 500;
+  text-align: left;
+  color: var(--accent);
+  background: var(--page);
 }
 
 .answer {
+  font-size: 1.125rem;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.feed .line {
-  display: block;
+/* Login */
+
+dialog {
+  width: min(24rem, 100% - 2rem);
+  padding: 1.25rem;
+  border: 0;
+  border-radius: 0.75rem;
+  color: var(--text);
+  background: var(--surface);
+}
+
+dialog::backdrop {
+  background: rgb(5 25 17 / 0.65);
+}
+
+dialog form {
+  display: grid;
+  gap: 1rem;
+}
+
+dialog label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 500;
+}
+
+dialog .hint {
+  margin-top: -0.75rem;
   color: var(--muted);
 }
 
-.stale {
-  font-size: 0.875rem;
-  color: var(--error);
+.close {
+  width: 2.75rem;
+  margin: -0.5rem -0.5rem -0.5rem 0;
+  padding: 0;
+  border-color: transparent;
+  font-size: 1.5rem;
+  line-height: 1;
 }
 
-a {
-  color: var(--accent);
+/* The smallest phones */
+
+@media (max-width: 22.49rem) {
+  .score {
+    font-size: 3.125rem;
+  }
+
+  .account span {
+    display: none;
+  }
+
+  /* Room for an over with an extra ball in one row. */
+  .over .mark,
+  .slot {
+    min-width: 2rem;
+    height: 2rem;
+  }
 }
 
-/* The browser focuses a whole section after a jump. The jump itself is the feedback. */
-section:focus {
-  outline: none;
-}
-
-.match,
-.stack {
-  display: grid;
-  gap: 1rem;
-  min-width: 0;
-}
-
-.match > *,
-.stack > * {
-  min-width: 0;
-}
-
-.stack {
-  align-content: start;
-}
-
-.jump {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  margin-inline: -1rem;
-  padding-inline: 0.5rem;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--line);
-  background: var(--page);
-}
-
-.jump a {
-  display: grid;
-  flex: 1;
-  place-items: center;
-  min-height: 2.75rem;
-  padding-inline: 0.375rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: inherit;
-  text-decoration: none;
-}
-
-.jump a:focus-visible {
-  outline-offset: -3px;
-}
-
-/* Keeps a section's title clear of the bar above when jumping to it. */
-section {
-  scroll-margin-top: 3.75rem;
-}
+/* Wide screens: the board in one row, then everything at once */
 
 @media (min-width: 60rem) {
-  header,
-  main {
-    max-width: 68rem;
-  }
-
-  .match {
-    grid-template: "live side" auto "card side" 1fr / minmax(0, 1fr) 24rem;
-    align-items: start;
-  }
-
-  .live-part {
-    grid-area: live;
-  }
-
-  .side {
-    grid-area: side;
-  }
-
-  .scorecard {
-    grid-area: card;
-  }
-
-  .jump {
+  .tabs {
     display: none;
   }
 
   section {
-    scroll-margin-top: 1rem;
+    scroll-margin-top: calc(var(--strip) + 1rem);
+  }
+
+  .board-inner {
+    grid-template-columns: 1.15fr 1fr 1fr;
+    gap: 0.75rem 3rem;
+    padding-block: 0.75rem 1.5rem;
+  }
+
+  .board-top,
+  .board-inner > .notice {
+    grid-column: 1 / -1;
+  }
+
+  .score {
+    font-size: 5.5rem;
+  }
+
+  .match {
+    grid-template-columns: minmax(0, 1fr) 23rem;
+    gap: 1rem;
+    padding: 1rem;
+  }
+
+  .match div:is(.column-main, .column-side, .view-live, .play) {
+    gap: 1rem;
+  }
+
+  .match div.play {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-content: stretch;
+  }
+
+  .panel {
+    padding: 1.25rem;
+    border-radius: var(--radius);
+  }
+
+  .over-end {
+    margin-inline: -1.25rem;
+    padding-inline: 1.25rem;
+  }
+
+  .messages {
+    height: 24rem;
   }
 }
 
-.summary {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.summary + .summary {
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--line);
-}
-
-.summary ul {
-  display: grid;
-  gap: 0.375rem;
-  margin: 0;
-  padding-left: 1.25rem;
-}
-
-.summary .small {
-  font-size: 0.875rem;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

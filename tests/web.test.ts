@@ -1,7 +1,11 @@
 import { expect, test } from "vitest";
 import type { BallMessage } from "../server/matches/balls";
 import { ballMark, ballOutcome } from "../server/cricket/ballText";
-import { nextOver, overResult } from "../web/src/Predictions";
+import { scoreInnings } from "../server/cricket/score";
+import { ballStyle } from "../web/src/ballStyle";
+import { chase } from "../web/src/Board";
+import { overTotals } from "../web/src/OversChart";
+import { ballsToLock, nextOver, overResult } from "../web/src/Predictions";
 import { addBalls, addMessages } from "../web/src/useMatch";
 
 const ball = (changes: Partial<BallMessage>): BallMessage => ({
@@ -61,4 +65,34 @@ test("chat stays in order without repeats when history and live messages mix", (
   const message = (id: number) => ({ id, matchId: "demo", userId: "u", name: "A", text: "hi", createdAt: "" });
   const ids = addMessages([message(3), message(5)], [message(1), message(3), message(4)]).map((m) => m.id);
   expect(ids).toEqual([1, 3, 4, 5]);
+});
+
+test("the over chart adds up runs, extras and wickets for one innings", () => {
+  const balls = [
+    ball({ runsOffBat: 4 }),
+    ball({ extraType: "wide", extras: 1, isLegal: false }),
+    ball({ over: 1, wicketKind: "bowled", playerOut: "A" }),
+    ball({ innings: 2, runsOffBat: 6 }),
+  ];
+  expect(overTotals(balls, 1)).toEqual([{ runs: 5, wickets: 0 }, { runs: 0, wickets: 1 }]);
+  expect(overTotals(balls, 2)).toEqual([{ runs: 6, wickets: 0 }]);
+});
+
+test("predictions say how many balls are left before they lock", () => {
+  const next = { innings: 1, over: 1 };
+  expect(ballsToLock([ball({}), ball({ extraType: "wide", extras: 1, isLegal: false })], next)).toBe(5);
+  expect(ballsToLock([], { innings: 1, over: 0 })).toBe(0);
+  // Between innings there are no balls to count down.
+  expect(ballsToLock([ball({ over: 19 })], { innings: 2, over: 0 })).toBe(0);
+});
+
+test("a chase needs one run more than the first innings", () => {
+  const first = scoreInnings([ball({ runsOffBat: 6 }), ball({ runsOffBat: 6 })]);
+  const second = scoreInnings([ball({ innings: 2, runsOffBat: 1 })]);
+  expect(chase(first, second)).toEqual({ runs: 12, balls: 119, rate: (12 * 6) / 119 });
+});
+
+test("a run out is marked as a wicket even when runs were scored", () => {
+  expect(ballStyle(ball({ runsOffBat: 6 }))).toBe("six");
+  expect(ballStyle(ball({ runsOffBat: 4, wicketKind: "run_out", playerOut: "A" }))).toBe("wicket");
 });

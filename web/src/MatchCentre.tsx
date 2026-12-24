@@ -1,24 +1,27 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   BALLS_PER_OVER,
   describeResult,
-  OVERS_PER_INNINGS,
   scoreInnings,
   type InningsScore,
 } from "../../server/cricket/score";
 import type { BallMessage } from "../../server/matches/balls";
-import { ballKind, ballMark, ballOutcome, dismissalText } from "../../server/cricket/ballText";
+import { ballOutcome, dismissalText } from "../../server/cricket/ballText";
 import type { FeedStatus } from "./liveFeed";
 import type { User } from "./api";
 import { AskPanel } from "./AskPanel";
+import { BallMark, ballStyle } from "./ballStyle";
+import { Board, ScoreStrip } from "./Board";
 import { ChatPanel } from "./ChatPanel";
+import { describe, OversChart, overTotals } from "./OversChart";
 import { LeaderboardPanel, Predictions } from "./Predictions";
 import { SummaryPanel } from "./SummaryPanel";
 import { useMatch, type Match } from "./useMatch";
 
 const FEED_FIRST = 6;
 const FEED_STEP = 30;
-const savedTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+/** Height of the score strip in styles.css. */
+const STRIP_PX = 44;
 
 type Props = {
   matchId: string;
@@ -30,10 +33,10 @@ type Props = {
 export function MatchCentre({ matchId, user, onLogIn }: Props) {
   const { state, balls, commentary, leaderboard, chat, summaries, feed, retry } = useMatch(matchId);
 
-  if (state.status === "loading") return <p role="status">Loading the match…</p>;
+  if (state.status === "loading") return <p role="status" className="page-note">Loading the match…</p>;
   if (state.status === "error") {
     return (
-      <div role="alert" className="panel">
+      <div role="alert" className="panel page-note">
         <p>{state.message}</p>
         {state.notFound ? (
           <a href="/">Go to the live match</a>
@@ -51,11 +54,13 @@ export function MatchCentre({ matchId, user, onLogIn }: Props) {
   if (balls.length === 0) {
     return (
       <>
-        <section id="score" tabIndex={-1} className="panel" aria-labelledby="match-title">
-          <h2 id="match-title">{state.match.title}</h2>
-          <p role="status">{emptyText(state, feed)}</p>
+        <section id="score" tabIndex={-1} className="board" aria-labelledby="match-title">
+          <div className="board-inner">
+            <h2 id="match-title">{state.match.title}</h2>
+            <p role="status">{emptyText(state, feed)}</p>
+          </div>
         </section>
-        {chatPanel}
+        <div className="page-note">{chatPanel}</div>
       </>
     );
   }
@@ -66,16 +71,16 @@ export function MatchCentre({ matchId, user, onLogIn }: Props) {
   return (
     <LiveMatch
       {...shared}
-      predictions={
-        <Predictions matchId={matchId} balls={balls} user={user} onLogIn={() => onLogIn("predict")} />
-      }
-      side={
-        <>
-          {chatPanel}
-          <AskPanel matchId={matchId} user={user} onLogIn={() => onLogIn("ask")} />
-          <LeaderboardPanel rows={leaderboard} user={user} />
-        </>
-      }
+      online={{
+        predict: (
+          <>
+            <Predictions matchId={matchId} balls={balls} user={user} onLogIn={() => onLogIn("predict")} />
+            <LeaderboardPanel rows={leaderboard} user={user} />
+          </>
+        ),
+        chat: chatPanel,
+        ask: <AskPanel matchId={matchId} user={user} onLogIn={() => onLogIn("ask")} />,
+      }}
     />
   );
 }
@@ -87,29 +92,13 @@ function emptyText({ match, hasBalls }: { match: Match; hasBalls: boolean }, fee
   return match.status === "upcoming" ? "This match hasn't started yet." : "Waiting for the first ball…";
 }
 
-const SECTIONS = [
-  ["score", "Score"],
-  ["predict", "Predict"],
-  ["balls", "Balls"],
+const TABS = [
+  ["live", "Live"],
+  ["scorecard", "Scorecard"],
   ["chat", "Chat"],
   ["ask", "Ask"],
-  ["scorecard", "Card"],
 ] as const;
-const NEEDS_SERVER: string[] = ["predict", "chat", "ask"];
-
-/** Shown on phones, where the sections are stacked in one long page. */
-function JumpNav({ offline }: { offline: boolean }) {
-  const shown = SECTIONS.filter(([id]) => !offline || !NEEDS_SERVER.includes(id));
-  return (
-    <nav className="jump" aria-label="Match sections">
-      {shown.map(([id, label]) => (
-        <a key={id} href={`#${id}`}>
-          {label}
-        </a>
-      ))}
-    </nav>
-  );
-}
+type Tab = (typeof TABS)[number][0];
 
 type LiveProps = {
   match: Match;
@@ -119,14 +108,15 @@ type LiveProps = {
   feed: FeedStatus;
   /** When this score was saved on the device, or null if it is live. */
   savedAt: number | null;
-  predictions?: ReactNode;
   summary: ReactNode;
-  /** Beside the match on wide screens, below the ball feed on phones. */
-  side?: ReactNode;
+  /** The parts that need the server. Missing when showing a saved score. */
+  online?: { predict: ReactNode; chat: ReactNode; ask: ReactNode };
 };
 
-function LiveMatch({ match, balls, commentary, feed, savedAt, predictions, summary, side }: LiveProps) {
-  const last = balls.at(-1)!;
+function LiveMatch({ match, balls, commentary, feed, savedAt, summary, online }: LiveProps) {
+  const [chosenTab, setTab] = useState<Tab>("live");
+  const boardEnd = useRef<HTMLDivElement>(null);
+  const boardGone = useScrolledPast(boardEnd);
   const { innings, result } = useMemo(() => {
     const [first, second] = [1, 2].map((number) => {
       const own = balls.filter((ball) => ball.innings === number);
@@ -143,148 +133,78 @@ function LiveMatch({ match, balls, commentary, feed, savedAt, predictions, summa
 
   const current = innings.at(-1)!;
   const previous = innings.length > 1 ? innings[0] : undefined;
-  const latestLine = balls.slice(-BALLS_PER_OVER).reverse().find((ball) => commentary[ball.seq]);
-  const thisOver = balls.filter((ball) => ball.innings === last.innings && ball.over === last.over);
+  const tabs = TABS.filter(([id]) => online || id === "live" || id === "scorecard");
+  const tab = tabs.some(([id]) => id === chosenTab) ? chosenTab : "live";
 
   return (
-    <div className="match">
-      <JumpNav offline={savedAt !== null} />
-      <div className="stack live-part">
-        <section id="score" tabIndex={-1} className="panel scoreboard" aria-labelledby="match-title">
-          <div className="row">
-            <h2 id="match-title">{match.title}</h2>
-            <FeedBadge feed={feed} finished={result !== null} saved={savedAt !== null} />
-          </div>
-          {savedAt !== null && (
-            <p className="stale">
-              You're not connected. This score was saved on {savedTime.format(savedAt)}. It goes live
-              again when the connection is back.
-            </p>
-          )}
-          {savedAt === null && feed === "reconnecting" && (
-            <p className="stale">Connection lost. This score may be out of date.</p>
-          )}
+    <>
+      <Board
+        title={match.title}
+        {...{ current, previous, result, balls, commentary, feed, savedAt }}
+      />
+      <div ref={boardEnd} className="board-end" />
+      <ScoreStrip current={current} last={balls.at(-1)!} shown={boardGone} />
 
-          {previous && (
-            <p className="muted">
-              {previous.team} {previous.score.runs}/{previous.score.wickets} ({previous.score.overs} ov)
-            </p>
-          )}
-          <p className="batting-team">{current.team}</p>
-          <p className="score">
-            {current.score.runs}/{current.score.wickets}{" "}
-            <span className="overs">({current.score.overs} ov)</span>
-          </p>
-          <p className="muted">
-            Run rate {current.score.runRate.toFixed(2)}
-            {previous && !result && ` · ${chaseText(previous.score, current.score)}`}
-          </p>
-          {result && <p className="result">{result}</p>}
-
-          <Crease last={last} score={current.score} />
-
-          <h3>This over</h3>
-          <ol className="over">
-            {thisOver.map((ball) => (
-              <li key={ball.seq} className={`mark ${ballKind(ball)}`}>
-                <span aria-hidden="true">{ballMark(ball)}</span>
-                <span className="visually-hidden">{ballOutcome(ball)}</span>
-              </li>
-            ))}
-          </ol>
-          {latestLine && (
-            <p className="latest-line">
-              <span className="ball-number">
-                {latestLine.over}.{latestLine.ballInOver}
-              </span>{" "}
-              {commentary[latestLine.seq]}
-            </p>
-          )}
-          <Announcer balls={balls} score={current.score} team={current.team} />
-        </section>
-
-        {predictions}
-        <BallFeed balls={balls} commentary={commentary} />
-        {summary}
-      </div>
-
-      {side && <div className="stack side">{side}</div>}
-
-      <section id="scorecard" tabIndex={-1} className="panel scorecard" aria-labelledby="scorecard-title">
-        <h2 id="scorecard-title">Scorecard</h2>
-        {innings.map(({ team, score }) => (
-          <Scorecard key={team} team={team} score={score} open={team === current.team} />
+      {/* Phones show one tab at a time. Wide screens have room for everything. */}
+      <nav className="tabs" aria-label="Match sections">
+        {tabs.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={tab === id || undefined}
+            onClick={() => {
+              setTab(id);
+              if (boardGone) boardEnd.current?.scrollIntoView();
+            }}
+          >
+            {label}
+          </button>
         ))}
-      </section>
-    </div>
-  );
-}
+      </nav>
 
-function chaseText(first: InningsScore, second: InningsScore): string {
-  const needed = first.runs + 1 - second.runs;
-  const left = OVERS_PER_INNINGS * BALLS_PER_OVER - second.legalBalls;
-  return `Need ${needed} from ${left} ball${left === 1 ? "" : "s"}`;
-}
-
-function FeedBadge({ feed, finished, saved }: { feed: FeedStatus; finished: boolean; saved: boolean }) {
-  const live = finished ? "Finished" : "Live";
-  const text = saved ? "Offline" : { live, connecting: "Connecting…", reconnecting: "Reconnecting…" }[feed];
-  // Always the same element, as screen readers only announce changes to one they know.
-  return (
-    <span className={feed === "live" ? "badge live" : "badge"} role="status">
-      {text}
-    </span>
-  );
-}
-
-/** The two batters and the bowler from the latest ball. */
-function Crease({ last, score }: { last: BallMessage; score: InningsScore }) {
-  const batters = score.batting.filter(
-    ({ name }) => name === last.striker || name === last.nonStriker,
-  );
-  const bowler = score.bowling.find(({ name }) => name === last.bowler);
-  return (
-    <dl className="crease">
-      {batters.map((batter) => (
-        <div key={batter.name}>
-          <dt>
-            {batter.name}
-            {batter.out && <span className="out"> out</span>}
-          </dt>
-          <dd>
-            {batter.runs} ({batter.balls})
-          </dd>
+      <div className="match" data-tab={tab}>
+        <div className="column-main">
+          <div className="view-live">
+            {online && <div className="play">{online.predict}</div>}
+            <OversChart balls={balls} current={current} previous={previous} />
+            <BallFeed balls={balls} commentary={commentary} />
+            {summary}
+          </div>
+          <section
+            id="scorecard"
+            tabIndex={-1}
+            className="panel view-scorecard"
+            aria-labelledby="scorecard-title"
+          >
+            <h2 id="scorecard-title">Scorecard</h2>
+            {innings.map(({ team, score }) => (
+              <Scorecard key={team} team={team} score={score} open={team === current.team} />
+            ))}
+          </section>
         </div>
-      ))}
-      {bowler && (
-        <div className="bowler">
-          <dt>{bowler.name}, bowling</dt>
-          <dd>
-            {bowler.wickets}/{bowler.runs} ({bowler.overs})
-          </dd>
-        </div>
-      )}
-    </dl>
+        {online && (
+          <div className="column-side">
+            <div className="view-chat">{online.chat}</div>
+            <div className="view-ask">{online.ask}</div>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 
-/** Tells screen readers about wickets and finished overs, not all 24 balls a minute. */
-function Announcer({ balls, score, team }: { balls: BallMessage[]; score: InningsScore; team: string }) {
-  const last = balls.at(-1)!;
-  const overEnded = last.isLegal && last.ballInOver === BALLS_PER_OVER;
-  const [text, setText] = useState({ seq: 0, message: "" });
-  if ((last.wicketKind || overEnded) && text.seq !== last.seq) {
-    const total = `${team} ${score.runs} for ${score.wickets} after ${score.overs} overs.`;
-    const wicket = last.wicketKind
-      ? `Wicket. ${last.playerOut} ${dismissalText(last.wicketKind)}. `
-      : "";
-    setText({ seq: last.seq, message: wicket + total });
-  }
-  return (
-    <p className="visually-hidden" aria-live="polite">
-      {text.message}
-    </p>
-  );
+/** True once an element has scrolled up behind the score strip. */
+function useScrolledPast(ref: RefObject<HTMLElement | null>): boolean {
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => setPast(entry!.boundingClientRect.top <= STRIP_PX),
+      { rootMargin: `-${STRIP_PX}px 0px 0px` },
+    );
+    observer.observe(ref.current!);
+    return () => observer.disconnect();
+  }, [ref]);
+  return past;
 }
 
 function BallFeed({ balls, commentary }: Pick<LiveProps, "balls" | "commentary">) {
@@ -298,13 +218,23 @@ function BallFeed({ balls, commentary }: Pick<LiveProps, "balls" | "commentary">
           .reverse()
           .map((ball) => (
             <li key={ball.seq}>
-              <span className="ball-number">
-                {ball.over}.{ball.ballInOver}
-              </span>
-              <span>
-                {ball.bowler} to {ball.striker}, <strong className={ballKind(ball)}>{ballOutcome(ball)}</strong>
-                {commentary[ball.seq] && <span className="line">{commentary[ball.seq]}</span>}
-              </span>
+              {ball.isLegal && ball.ballInOver === BALLS_PER_OVER && <OverEnd balls={balls} last={ball} />}
+              <div className="ball">
+                <span className="ball-number">
+                  {ball.over}.{ball.ballInOver}
+                </span>
+                <BallMark ball={ball} />
+                <p>
+                  {ball.bowler} to {ball.striker}
+                  {ballStyle(ball) !== "plain" && (
+                    <strong className={ballStyle(ball)} aria-hidden="true">
+                      {" "}
+                      {ballOutcome(ball)}
+                    </strong>
+                  )}
+                  {commentary[ball.seq] && <span className="line">{commentary[ball.seq]}</span>}
+                </p>
+              </div>
             </li>
           ))}
       </ol>
@@ -317,13 +247,28 @@ function BallFeed({ balls, commentary }: Pick<LiveProps, "balls" | "commentary">
   );
 }
 
+/** The line between overs: what the over cost and where that left the score. */
+function OverEnd({ balls, last }: { balls: BallMessage[]; last: BallMessage }) {
+  const soFar = balls.filter((ball) => ball.innings === last.innings && ball.seq <= last.seq);
+  const { runs, wickets } = scoreInnings(soFar);
+  return (
+    <p className="over-end">
+      <strong>End of over {last.over + 1}</strong>
+      <span>{describe(overTotals(soFar, last.innings)[last.over]!)}</span>
+      <strong>
+        {runs}/{wickets}
+      </strong>
+    </p>
+  );
+}
+
 function Scorecard({ team, score, open }: { team: string; score: InningsScore; open: boolean }) {
   return (
     <details open={open}>
       <summary>
         {team} {score.runs}/{score.wickets} ({score.overs} ov)
       </summary>
-      <table>
+      <table className="figures">
         <caption className="visually-hidden">{team} batting</caption>
         <thead>
           <tr>
@@ -350,7 +295,7 @@ function Scorecard({ team, score, open }: { team: string; score: InningsScore; o
         </tbody>
       </table>
       <p className="muted">Extras {score.extras}</p>
-      <table>
+      <table className="figures">
         <caption className="visually-hidden">Bowling against {team}</caption>
         <thead>
           <tr>

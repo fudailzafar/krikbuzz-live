@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type ChatMessage } from "../../server/chat/message";
 import { api, ApiError, type User } from "./api";
 import type { Chat } from "./useMatch";
@@ -44,6 +44,16 @@ function Messages({ messages, user, titleId }: { messages: ChatMessage[]; user: 
   useLayoutEffect(() => {
     if (box.current && (atBottom.current || isMine)) box.current.scrollTop = box.current.scrollHeight;
   }, [last?.id, isMine]);
+
+  // On phones the chat has no size until its tab opens, so scroll down then too.
+  useEffect(() => {
+    const el = box.current!;
+    const observer = new ResizeObserver(() => {
+      if (atBottom.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <div

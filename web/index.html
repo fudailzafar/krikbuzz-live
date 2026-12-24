@@ -4,8 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Live cricket scores, predictions and fan chat." />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f6f5" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101512" />
+    <meta name="theme-color" content="#0d5237" />
+    <!-- Also how the service worker finds the font, so the saved page has it offline. -->
+    <link
+      rel="preload"
+      href="/src/fonts/anek-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
