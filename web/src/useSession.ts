@@ -6,6 +6,7 @@ type Session =
   | { status: "loading" | "error" | "signedOut"; user: null }
   | { status: "signedIn"; user: User };
 
+const RETRY_MS = 5_000;
 const SIGNED_OUT: Session = { status: "signedOut", user: null };
 
 export function useSession() {
@@ -15,7 +16,8 @@ export function useSession() {
 
   const restore = useCallback(async () => {
     if (!getToken()) return;
-    setSession({ status: "loading", user: null });
+    // After a failure this also runs by itself, and must not make the header flicker.
+    setSession((current) => (current.status === "error" ? current : { status: "loading", user: null }));
     try {
       const { user } = await api<{ user: User }>("/auth/me");
       setSession({ status: "signedIn", user });
@@ -31,6 +33,17 @@ export function useSession() {
   }, []);
 
   useEffect(() => void restore(), [restore]);
+
+  const failed = session.status === "error";
+  useEffect(() => {
+    if (!failed) return;
+    const timer = setInterval(restore, RETRY_MS);
+    window.addEventListener("online", restore);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", restore);
+    };
+  }, [failed, restore]);
 
   const signIn = async (mode: "login" | "signup", credentials: Credentials) => {
     const { token, user } = await api<{ token: string; user: User }>(`/auth/${mode}`, credentials);

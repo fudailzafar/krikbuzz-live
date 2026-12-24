@@ -5,12 +5,19 @@ import type { Leaderboard } from "../../server/predictions/store";
 import type { InningsSummary } from "../../server/summary/summarizer";
 import { api, ApiError } from "./api";
 import { followMatch, type FeedStatus } from "./liveFeed";
+import { loadSavedMatch, saveMatch } from "./savedMatch";
 
 export type Match = { id: string; title: string; teamA: string; teamB: string; status: string };
 type State =
   | { status: "loading" }
   | { status: "error"; message: string; notFound: boolean }
-  | { status: "ready"; match: Match; hasBalls: boolean };
+  | {
+      status: "ready";
+      match: Match;
+      hasBalls: boolean;
+      /** When this score was saved on the device, or null if it came from the server. */
+      savedAt: number | null;
+    };
 
 /** Adds new balls to the round on screen. A new round replaces the old one. */
 export function addBalls(current: readonly BallMessage[], incoming: readonly BallMessage[]) {
@@ -29,6 +36,9 @@ const CHAT_SHOWN = 100;
 const BALLS_REPEATED = 30;
 // More than one whole match, so a page left open for days doesn't keep growing.
 const COMMENTARY_KEPT = 400;
+// How long a slow connection gets before the saved score is shown.
+const SLOW_MS = 4_000;
+const RETRY_MS = 5_000;
 
 /** Adds messages in the order they were saved, without repeats. */
 export function addMessages(current: readonly ChatMessage[], incoming: readonly ChatMessage[]) {
@@ -93,6 +103,8 @@ export function useMatch(matchId: string) {
     let cancelled = false;
     let stopFeed = () => {};
     let flushTimer: ReturnType<typeof setTimeout> | undefined;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let savedSeq: number | undefined;
     setState({ status: "loading" });
     setBalls([]);
     setCommentary({});
@@ -108,9 +120,16 @@ export function useMatch(matchId: string) {
         api<{ leaderboard: Leaderboard }>(`${path}/leaderboard`),
       ]);
       if (cancelled) return;
+      clearTimeout(slowTimer);
+      // The server has started again from nothing, so the saved balls are no longer real.
+      if (savedSeq !== undefined && lastSeq < savedSeq) {
+        setBalls([]);
+        setCommentary({});
+        setSummaries([]);
+      }
       // Later updates arrive over the WebSocket.
       setLeaderboard(standings.leaderboard);
-      setState({ status: "ready", match, hasBalls: lastSeq > 0 });
+      setState({ status: "ready", match, hasBalls: lastSeq > 0, savedAt: null });
 
       let since = roundStartsAfter;
       let queue: BallMessage[] = [];
@@ -157,17 +176,53 @@ export function useMatch(matchId: string) {
       });
     }
 
-    open().catch((err: Error) => {
-      if (cancelled) return;
-      const notFound = err instanceof ApiError && err.status === 404;
-      setState({ status: "error", message: err.message, notFound });
-    });
+    /** Shows the score saved on this device. Returns false if there is none. */
+    function showSaved(): boolean {
+      if (savedSeq !== undefined) return true;
+      const saved = loadSavedMatch(matchId);
+      if (!saved) return false;
+      savedSeq = saved.balls.at(-1)!.seq;
+      setBalls(saved.balls);
+      setCommentary(saved.commentary);
+      setSummaries(saved.summaries);
+      setSummaryStatus("ready");
+      setState({ status: "ready", match: saved.match, hasBalls: true, savedAt: saved.savedAt });
+      return true;
+    }
+
+    const tryOpen = () => {
+      retryTimer = undefined;
+      open().catch((err: Error) => {
+        if (cancelled) return;
+        clearTimeout(slowTimer);
+        const notFound = err instanceof ApiError && err.status === 404;
+        if (!notFound && showSaved()) retryTimer = setTimeout(tryOpen, RETRY_MS);
+        else setState({ status: "error", message: err.message, notFound });
+      });
+    };
+    const onOnline = () => {
+      if (!retryTimer) return;
+      clearTimeout(retryTimer);
+      tryOpen();
+    };
+    const slowTimer = setTimeout(showSaved, SLOW_MS);
+    window.addEventListener("online", onOnline);
+    tryOpen();
     return () => {
       cancelled = true;
+      clearTimeout(slowTimer);
+      clearTimeout(retryTimer);
+      window.removeEventListener("online", onOnline);
       clearTimeout(flushTimer);
       stopFeed();
     };
   }, [matchId, attempt, loadChat, loadSummaries]);
+
+  // Only while live, so the saved time is the time of the score.
+  useEffect(() => {
+    if (state.status !== "ready" || state.savedAt !== null || feed !== "live" || balls.length === 0) return;
+    saveMatch(matchId, { savedAt: Date.now(), match: state.match, balls, commentary, summaries });
+  }, [matchId, state, feed, balls, commentary, summaries]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const add = useCallback(

@@ -18,6 +18,7 @@ import { useMatch, type Match } from "./useMatch";
 
 const FEED_FIRST = 6;
 const FEED_STEP = 30;
+const savedTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 type Props = {
   matchId: string;
@@ -58,16 +59,16 @@ export function MatchCentre({ matchId, user, onLogIn }: Props) {
       </>
     );
   }
+  const summary = <SummaryPanel summaries={summaries} round={balls.at(-1)!.round} />;
+  const shared = { match: state.match, balls, commentary, feed, savedAt: state.savedAt, summary };
+  // Predictions, chat and questions need the server.
+  if (state.savedAt !== null) return <LiveMatch {...shared} />;
   return (
     <LiveMatch
-      match={state.match}
-      balls={balls}
-      commentary={commentary}
-      feed={feed}
+      {...shared}
       predictions={
         <Predictions matchId={matchId} balls={balls} user={user} onLogIn={() => onLogIn("predict")} />
       }
-      summary={<SummaryPanel summaries={summaries} round={balls.at(-1)!.round} />}
       side={
         <>
           {chatPanel}
@@ -94,12 +95,14 @@ const SECTIONS = [
   ["ask", "Ask"],
   ["scorecard", "Card"],
 ] as const;
+const NEEDS_SERVER: string[] = ["predict", "chat", "ask"];
 
 /** Shown on phones, where the sections are stacked in one long page. */
-function JumpNav() {
+function JumpNav({ offline }: { offline: boolean }) {
+  const shown = SECTIONS.filter(([id]) => !offline || !NEEDS_SERVER.includes(id));
   return (
     <nav className="jump" aria-label="Match sections">
-      {SECTIONS.map(([id, label]) => (
+      {shown.map(([id, label]) => (
         <a key={id} href={`#${id}`}>
           {label}
         </a>
@@ -114,13 +117,15 @@ type LiveProps = {
   /** AI lines by ball number. A ball has none until its line is written. */
   commentary: Record<number, string>;
   feed: FeedStatus;
-  predictions: ReactNode;
+  /** When this score was saved on the device, or null if it is live. */
+  savedAt: number | null;
+  predictions?: ReactNode;
   summary: ReactNode;
   /** Beside the match on wide screens, below the ball feed on phones. */
-  side: ReactNode;
+  side?: ReactNode;
 };
 
-function LiveMatch({ match, balls, commentary, feed, predictions, summary, side }: LiveProps) {
+function LiveMatch({ match, balls, commentary, feed, savedAt, predictions, summary, side }: LiveProps) {
   const last = balls.at(-1)!;
   const { innings, result } = useMemo(() => {
     const [first, second] = [1, 2].map((number) => {
@@ -143,14 +148,20 @@ function LiveMatch({ match, balls, commentary, feed, predictions, summary, side 
 
   return (
     <div className="match">
-      <JumpNav />
+      <JumpNav offline={savedAt !== null} />
       <div className="stack live-part">
         <section id="score" tabIndex={-1} className="panel scoreboard" aria-labelledby="match-title">
           <div className="row">
             <h2 id="match-title">{match.title}</h2>
-            <FeedBadge feed={feed} finished={result !== null} />
+            <FeedBadge feed={feed} finished={result !== null} saved={savedAt !== null} />
           </div>
-          {feed === "reconnecting" && (
+          {savedAt !== null && (
+            <p className="stale">
+              You're not connected. This score was saved on {savedTime.format(savedAt)}. It goes live
+              again when the connection is back.
+            </p>
+          )}
+          {savedAt === null && feed === "reconnecting" && (
             <p className="stale">Connection lost. This score may be out of date.</p>
           )}
 
@@ -197,7 +208,7 @@ function LiveMatch({ match, balls, commentary, feed, predictions, summary, side 
         {summary}
       </div>
 
-      <div className="stack side">{side}</div>
+      {side && <div className="stack side">{side}</div>}
 
       <section id="scorecard" tabIndex={-1} className="panel scorecard" aria-labelledby="scorecard-title">
         <h2 id="scorecard-title">Scorecard</h2>
@@ -215,9 +226,9 @@ function chaseText(first: InningsScore, second: InningsScore): string {
   return `Need ${needed} from ${left} ball${left === 1 ? "" : "s"}`;
 }
 
-function FeedBadge({ feed, finished }: { feed: FeedStatus; finished: boolean }) {
+function FeedBadge({ feed, finished, saved }: { feed: FeedStatus; finished: boolean; saved: boolean }) {
   const live = finished ? "Finished" : "Live";
-  const text = { live, connecting: "Connecting…", reconnecting: "Reconnecting…" }[feed];
+  const text = saved ? "Offline" : { live, connecting: "Connecting…", reconnecting: "Reconnecting…" }[feed];
   // Always the same element, as screen readers only announce changes to one they know.
   return (
     <span className={feed === "live" ? "badge live" : "badge"} role="status">
