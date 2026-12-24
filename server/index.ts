@@ -1,19 +1,27 @@
 import { createServer } from "node:http";
 import { createApp } from "./app.js";
 import { isProduction, jwtSecret, port } from "./config.js";
+import { createSimulator } from "./cricket/simulator.js";
 import { openDatabase } from "./db/client.js";
-import { seedUsers } from "./seed.js";
+import { seedMatches, seedUsers } from "./seed.js";
 
 const { db, close } = await openDatabase(process.env.DATABASE_URL, isProduction);
 await seedUsers(db, process.env);
+await seedMatches(db);
+
+const simulator = createSimulator({ db });
 
 // A plain HTTP server, so the WebSocket hub can share the same port.
-const server = createServer(createApp({ db, jwtSecret }));
+const server = createServer(createApp({ db, jwtSecret, simulator }));
 server.listen(port, () => console.log(`Krikbuzz Live is listening on port ${port}`));
+await simulator.resume();
 
 function shutdown() {
   server.close(() => {
-    close().finally(() => process.exit(0));
+    simulator
+      .stop()
+      .then(close)
+      .finally(() => process.exit(0));
   });
   // Don't let a stuck connection block a redeploy.
   setTimeout(() => process.exit(1), 10_000).unref();

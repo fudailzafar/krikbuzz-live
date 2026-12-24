@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createApp } from "../server/app";
 import { openPglite, type Db, type DbHandle } from "../server/db/client";
-import { listen, TEST_SECRET } from "./helpers";
+import { idleSimulator, listen, TEST_SECRET } from "./helpers";
 
 let database: DbHandle;
 let api: Awaited<ReturnType<typeof listen>>;
 
 beforeAll(async () => {
   database = await openPglite();
-  api = await listen(createApp({ db: database.db, jwtSecret: TEST_SECRET }));
+  api = await listen(createApp({ db: database.db, jwtSecret: TEST_SECRET, simulator: idleSimulator }));
 });
 
 afterAll(async () => {
@@ -24,7 +24,7 @@ test("GET /api/health returns exactly the contract body", async () => {
 
 test("health reports 503 when the database is down", async () => {
   const broken = { execute: () => Promise.reject(new Error("down")) } as unknown as Db;
-  const down = await listen(createApp({ db: broken, jwtSecret: TEST_SECRET }));
+  const down = await listen(createApp({ db: broken, jwtSecret: TEST_SECRET, simulator: idleSimulator }));
   const res = await fetch(`${down.url}/api/health`);
   expect(res.status).toBe(503);
   await down.close();

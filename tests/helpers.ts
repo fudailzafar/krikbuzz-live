@@ -3,6 +3,9 @@ import type { Express } from "express";
 
 export const TEST_SECRET = "only-used-by-tests".repeat(2);
 
+/** For tests that need the app but no cricket. */
+export const idleSimulator = { start: async () => {} };
+
 /** Starts the app on a free port and returns its address. */
 export async function listen(app: Express) {
   const server = app.listen(0);

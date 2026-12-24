@@ -10,7 +10,7 @@ import { openPglite, type DbHandle } from "../server/db/client";
 import { users } from "../server/db/schema";
 import { handleErrors } from "../server/errors";
 import { seedUsers } from "../server/seed";
-import { listen, TEST_SECRET } from "./helpers";
+import { idleSimulator, listen, TEST_SECRET } from "./helpers";
 
 let database: DbHandle;
 let api: Awaited<ReturnType<typeof listen>>;
@@ -32,7 +32,7 @@ beforeAll(async () => {
   database = await openPglite();
   const { db } = database;
   await seedUsers(db, { ADMIN_EMAIL: "Admin@example.com", ADMIN_PASSWORD: "admin-pass-1" });
-  api = await listen(createApp({ db, jwtSecret: TEST_SECRET }));
+  api = await listen(createApp({ db, jwtSecret: TEST_SECRET, simulator: idleSimulator }));
 
   const app = express();
   app.get("/", requireAuth(db, createTokens(TEST_SECRET)), requireAdmin, (_req, res) => {

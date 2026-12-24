@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { hashPassword } from "./auth/password.js";
+import { DEMO_MATCH_ID } from "./cricket/simulator.js";
 import type { Db } from "./db/client.js";
-import { users } from "./db/schema.js";
+import { matches, users } from "./db/schema.js";
 
 type Env = Record<string, string | undefined>;
 
@@ -26,4 +27,23 @@ export async function seedUsers(db: Db, env: Env): Promise<void> {
       await db.insert(users).values({ email, name: role === "admin" ? "Admin" : "Test Fan", ...account });
     }
   }
+}
+
+/** Adds the starting matches. Matches that already exist are left as they are. */
+export async function seedMatches(db: Db): Promise<void> {
+  const fixture = (id: string, teamA: string, teamB: string, status: "live" | "upcoming") => ({
+    id,
+    title: `${teamA} v ${teamB}`,
+    teamA,
+    teamB,
+    status,
+  });
+  await db
+    .insert(matches)
+    .values([
+      fixture(DEMO_MATCH_ID, "Chennai Comets", "Mumbai Mariners", "live"),
+      // Waits for an admin to start it with /simulate.
+      fixture("exhibition", "Kolkata Kites", "Bengaluru Blazers", "upcoming"),
+    ])
+    .onConflictDoNothing();
 }

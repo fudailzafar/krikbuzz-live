@@ -2,14 +2,27 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { sql } from "drizzle-orm";
 import express, { type Express } from "express";
+import { requireAuth } from "./auth/middleware.js";
 import { authRoutes } from "./auth/routes.js";
 import { createTokens } from "./auth/token.js";
+import type { Simulator } from "./cricket/simulator.js";
 import type { Db } from "./db/client.js";
 import { handleErrors, HttpError } from "./errors.js";
+import { matchRoutes } from "./matches/routes.js";
 
-type AppOptions = { db: Db; jwtSecret: string; webDir?: string };
+type AppOptions = {
+  db: Db;
+  jwtSecret: string;
+  simulator: Pick<Simulator, "start">;
+  webDir?: string;
+};
 
-export function createApp({ db, jwtSecret, webDir = path.resolve("dist/web") }: AppOptions): Express {
+export function createApp({
+  db,
+  jwtSecret,
+  simulator,
+  webDir = path.resolve("dist/web"),
+}: AppOptions): Express {
   const tokens = createTokens(jwtSecret);
   const app = express();
   app.disable("x-powered-by");
@@ -28,6 +41,7 @@ export function createApp({ db, jwtSecret, webDir = path.resolve("dist/web") }: 
   });
 
   app.use("/api/auth", authRoutes(db, tokens));
+  app.use("/api/matches", matchRoutes({ db, signedIn: requireAuth(db, tokens), simulator }));
 
   app.use("/api", () => {
     throw new HttpError(404, "Not found");
