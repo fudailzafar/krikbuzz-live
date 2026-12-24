@@ -39,7 +39,31 @@ flowchart LR
 - **Two servers can overlap safely.** During a deploy, both may try to save the same `seq`. The primary key lets one win. The other reads what it missed, broadcasts that, and carries on.
 - **Database errors don't end the match.** The same ball is tried again 2.5 seconds later.
 
+## Realtime
+
+Fans connect to `/ws?matchId=<id>&since=<seq>`. Every ball is saved, then sent to everyone watching that match.
+
+**How a returning fan misses nothing:**
+
+1. The browser reconnects with the `seq` of the last ball it has.
+2. The server adds the fan to the match first, but holds new balls in a waiting list for them.
+3. It reads the missed balls from the database and sends them in order.
+4. It sends the waiting balls, skipping any that were already sent, and switches the fan to live.
+
+Joining before reading is what closes the gap. If the server read first, a ball bowled between the two steps would be lost.
+
+**Bad connections:**
+
+- The server pings every 10 seconds and drops fans who don't answer. It also sends a heartbeat message, so the browser can tell when a connection has died silently.
+- A fan with more than 1 MB of unsent data is dropped, so slow phones can't fill the server's memory. They reconnect and catch up.
+- Browsers wait longer after each failed try, with some randomness, so fans don't all return at once after a restart.
+
+Without `since`, a client gets live balls only.
+
 ## Scoring
+
+The web app uses the same scoring code as the server, so the scoreboard and the API agree.
+
 
 Scores are never stored. They are added up from the balls, so they can't disagree with the feed. A T20 match is about 250 balls, which is cheap to add up. Wides and no-balls count as runs but not towards the over.
 

@@ -20,6 +20,7 @@ Open http://localhost:5173.
 |---|---|
 | `npm run dev` | Server and web app, with reload |
 | `npm test` | All tests |
+| `npm run test:load` | Realtime test with 50 clients against a running server. Add `-- https://your-site` to test a live link |
 | `npm run typecheck` | Type checks |
 | `npm run build && npm start` | Production build on http://localhost:3000 |
 | `npm run db:generate` | Creates a migration after a schema change |
@@ -45,19 +46,19 @@ The match with id `demo` starts with the server and never stops. It bowls a ball
 
 It cycles through 10 generated matches. The same number always generates the same match, which lets the server carry on from the right ball after a restart.
 
-A second match, `exhibition`, waits for an admin to start it with `POST /api/matches/exhibition/simulate`. It plays once, and can be started again when it ends.
+A second match, `exhibition`, waits for an admin to start it with `POST /api/matches/exhibition/simulate`. It plays once, and can be started again when it ends. Watch it at `/?match=exhibition`.
 
 ## Feature status
 
 | | Feature | Status |
 |---|---|---|
 | M1 | Auth and roles | Built |
-| M2 | Live feed | Simulator, scoring and API built. Scoreboard screen not started |
-| M3 | Realtime | Not started |
+| M2 | Live feed | Built |
+| M3 | Realtime | Built. Passes the 50-client test locally, not yet on a live link |
 | M4 | Predictions | Tables only |
 | M5 | Fan chat | Tables only |
 | M6 | AI | Not started |
-| M7 | Product quality | Not started |
+| M7 | Product quality | In progress: mobile layout and loading, empty and error states for the match page |
 
 ## AI usage log
 
@@ -66,3 +67,4 @@ A second match, `exhibition`, waits for an admin to start it with `POST /api/mat
 | 23 Dec | Claude Code | Planning the stack and schedule. Wrote the project setup, database schema, health check and tests from that plan. |
 | 23 Dec | Claude Code | Wrote signup, login, role checks, the sign-in screen and their tests. |
 | 24 Dec | Claude Code | Wrote the ball simulator, scoring rules, match endpoints and their tests. |
+| 24 Dec | Claude Code | Wrote the WebSocket hub, reconnect logic, scoreboard, load test and their tests. |
