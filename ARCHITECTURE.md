@@ -80,6 +80,28 @@ Each message goes through these steps in order, cheapest first:
 - **Prompt injection:** the message is sent as data, separate from the rules, and the AI can only answer `allow` or `block`. The worst a trick can do is get one message past the AI check.
 - **Reconnecting:** the browser loads the latest 50 messages after it joins the match, and drops repeats by id. A fan who was away for more than 50 messages sees only the latest ones. That is fine for chat, but not for balls, which are replayed in full.
 
+## AI commentary
+
+- **The feed never waits for it.** A ball is saved and sent first, then joins a separate queue. If the AI is slow or down, balls keep coming and lines arrive later.
+- **Balls are written in small batches,** at most one request every 8 seconds. That is about 8 requests a minute instead of 24.
+- **Lines are written once and reused.** The demo repeats 10 matches, about 2,500 balls. When a match repeats, its saved lines are copied in with the balls, after checking that each ball is the same.
+- **Only facts from the ball go in:** who bowled, who faced, the result and the score after it.
+- **Every line is checked before anyone sees it.** It is thrown away if it has a number that isn't in the facts, a player who wasn't involved, a wicket or boundary that didn't happen, or a detail we don't record, such as the type of shot. It is tried up to 3 times. After that the feed shows only the plain result. The check is a set of rules, so it isn't perfect: an odd phrase, or a real number used in the wrong place, could still get past it.
+
+## Ask the match
+
+**The AI never writes the answer or sees the score.** That is how it is stopped from inventing a stat:
+
+1. The AI gets the question, the team and player names, and a form to fill in, such as "sixes, by this batter, in overs 1 to 6". It has no field for a number answer or free text.
+2. Our code checks the form. An unknown player or option is refused.
+3. Our code adds up the saved balls and writes the answer from a template.
+
+The remaining risk is that the AI misreads the question. So answers to counting questions say what was counted, for example "Sixes (Dev Malhar batting, overs 1 to 6): 2."
+
+Questions the form can't express are marked "cannot", and the fan gets a fixed refusal. The cost is that some fair questions, such as partnerships, are refused too.
+
+**Limits:** Groq is the backup for chat and questions only. Commentary doesn't use it, because its free daily limit is small.
+
 ## Scoring
 
 The web app uses the same scoring code as the server, so the scoreboard and the API agree.
@@ -99,7 +121,7 @@ Scores are never stored. They are added up from the balls, so they can't disagre
 
 - **Replay covers two rounds:** `GET /balls?since=` returns balls from the current and previous round, at least the last full match. The demo adds about 34,500 balls a day, so an unlimited replay would keep growing. A fan who was away longer should load the match again.
 - **Token in `localStorage`:** the contract asks for Bearer tokens, and this keeps fans logged in after a reload. The risk is that an injected script could read it, so user text is only ever rendered as text, never as HTML. Logging out removes the token from the browser but doesn't cancel it on the server.
-- **Login and chat limits in memory:** they reset on restart and aren't shared between instances. More instances would keep them in Redis.
+- **Login, chat and question limits in memory:** they reset on restart and aren't shared between instances. More instances would keep them in Redis.
 
 - **One process:** the API, hub and simulator share a server. It is simple and fast, but one server limits how many fans can connect. More instances would need Redis pub/sub and a single simulator.
 - **Plain `ws`, not Socket.IO:** the required contract is a plain WebSocket at `/ws`.

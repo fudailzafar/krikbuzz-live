@@ -27,7 +27,7 @@ Open http://localhost:5173.
 
 Migrations run when the server starts.
 
-`.env.example` explains each variable. In production, `DATABASE_URL` and `JWT_SECRET` are required and the server won't start without them. `GEMINI_API_KEY` and `GROQ_API_KEY` are optional: without them, chat is checked by a blocked-word list only.
+`.env.example` explains each variable. In production, `DATABASE_URL` and `JWT_SECRET` are required and the server won't start without them. `GEMINI_API_KEY` and `GROQ_API_KEY` are optional. Without them there is no commentary, "Ask the match" replies that it isn't available, and chat is checked by a blocked-word list only.
 
 ## Test logins
 
@@ -66,6 +66,12 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 
 `GET /api/matches/:id/chat` returns the latest 50 messages. New ones arrive on the WebSocket as `{"type":"chat","message":{...}}`.
 
+## AI
+
+**Commentary:** each ball gets one line, a few seconds after the ball. It is in `commentary` on the ball if it is already written. Otherwise it follows on the WebSocket as `{"type":"commentary","lines":[{"seq":1,"text":"..."}]}`.
+
+**Ask the match:** `POST /api/matches/:id/ask` with `{"question":"..."}` returns `{"answer":"..."}`. It needs a login and allows 10 questions a minute. It covers scores, the chase, players, wickets, overs and rankings for the match being played. It refuses predictions, opinions and anything the data doesn't record, such as shot types or the weather.
+
 ## Feature status
 
 | | Feature | Status |
@@ -75,7 +81,7 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 | M3 | Realtime | Built. Passes the 50-client test locally, not yet on a live link |
 | M4 | Predictions | Built |
 | M5 | Fan chat | Built. The AI check is tested with fake replies, not yet with a real key |
-| M6 | AI | Not started |
+| M6 | AI | Built: commentary and Ask the match. Tested with fake AI replies, not yet with a real key |
 | M7 | Product quality | In progress: mobile layout and loading, empty and error states for the match page |
 
 ## AI usage log
@@ -88,3 +94,4 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 | 24 Dec | Claude Code | Wrote the WebSocket hub, reconnect logic, scoreboard, load test and their tests. |
 | 24 Dec | Claude Code | Wrote predictions, locking, scoring, the leaderboard and their tests. |
 | 24 Dec | Claude Code | Wrote fan chat, the rate limit, moderation, the Gemini and Groq client and their tests. |
+| 24 Dec | Claude Code | Wrote AI commentary, the accuracy checks, Ask the match and their tests. |
