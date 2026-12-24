@@ -11,5 +11,10 @@ export default defineConfig({
       "/ws": { target: "ws://localhost:3000", ws: true },
     },
   },
-  test: { root: ".", include: ["tests/**/*.test.ts"] },
+  test: {
+    root: ".",
+    include: ["tests/**/*.test.ts"],
+    // Each file starts its own database, which is slow on a busy computer.
+    hookTimeout: 30_000,
+  },
 });
