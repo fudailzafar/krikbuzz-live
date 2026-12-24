@@ -27,7 +27,7 @@ Open http://localhost:5173.
 
 Migrations run when the server starts.
 
-`.env.example` explains each variable. In production, `DATABASE_URL` and `JWT_SECRET` are required and the server won't start without them. `GEMINI_API_KEY` and `GROQ_API_KEY` are optional. Without them there is no commentary, "Ask the match" replies that it isn't available, and chat is checked by a blocked-word list only.
+`.env.example` explains each variable. In production, `DATABASE_URL` and `JWT_SECRET` are required and the server won't start without them. `GEMINI_API_KEY` and `GROQ_API_KEY` are optional. Without them there is no commentary, innings summaries show plain facts, "Ask the match" replies that it isn't available, and chat is checked by a blocked-word list only.
 
 ## Test logins
 
@@ -72,6 +72,8 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 
 **Ask the match:** `POST /api/matches/:id/ask` with `{"question":"..."}` returns `{"answer":"..."}`. It needs a login and allows 10 questions a minute. It covers scores, the chase, players, wickets, overs and rankings for the match being played. It refuses predictions, opinions and anything the data doesn't record, such as shot types or the weather.
 
+**Innings summary:** when an innings ends, fans get a short summary with 3 highlights. `GET /api/matches/:id/summaries` returns the ones for this match and the one before it. New ones arrive on the WebSocket as `{"type":"summary","summary":{...}}`. `byAi` is `false` when the AI was unavailable or inaccurate and the plain facts are shown instead.
+
 ## Feature status
 
 | | Feature | Status |
@@ -83,6 +85,7 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 | M5 | Fan chat | Built. The AI check is tested with fake replies, not yet with a real key |
 | M6 | AI | Built: commentary and Ask the match. Tested with fake AI replies, not yet with a real key |
 | M7 | Product quality | Built: phone and desktop layouts, loading, empty, error and lost-connection states, keyboard use and screen-reader announcements. Not yet tried with a real screen reader. |
+| G2 | AI innings summary | Built. Tested with fake AI replies, not yet with a real key |
 
 ## AI usage log
 
@@ -96,3 +99,4 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 | 24 Dec | Claude Code | Wrote fan chat, the rate limit, moderation, the Gemini and Groq client and their tests. |
 | 24 Dec | Claude Code | Wrote AI commentary, the accuracy checks, Ask the match and their tests. |
 | 24 Dec | Claude Code | Reviewed the interface, then fixed the layout, page states, keyboard focus and screen-reader gaps. |
+| 24 Dec | Claude Code | Wrote the innings summary, its accuracy checks and their tests. |

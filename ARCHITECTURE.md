@@ -15,7 +15,7 @@ flowchart LR
   end
   Sim -- 1. save ball --> DB[(Postgres)]
   Sim -- 2. broadcast --> Hub
-  Sim -. 3. commentary, later .-> LLM
+  Sim -. 3. commentary and summaries, later .-> LLM
   API --> DB
   API --> LLM
 ```
@@ -28,6 +28,7 @@ flowchart LR
 | `matches` | `id` | Text id, because the demo match must be `demo`. |
 | `balls` | `match_id, seq` | One row per delivery. The score is always calculated from these rows. |
 | `predictions` | `match_id, round, innings, over, user_id` | The key itself stops a second prediction. |
+| `innings_summaries` | `match_id, round, innings` | The summary, its 3 highlights and the facts it was written from. |
 | `chat_messages` | `id` | Only messages that pass moderation are saved. |
 
 **`seq` and `round`:** the demo match loops forever. `seq` keeps increasing across loops, so a reconnecting client always knows what it missed. `round` counts the loops, so over 3 of one loop is separate from over 3 of the next.
@@ -88,6 +89,18 @@ Each message goes through these steps in order, cheapest first:
 - **Only facts from the ball go in:** who bowled, who faced, the result and the score after it.
 - **Every line is checked before anyone sees it.** It is thrown away if it has a number that isn't in the facts, a player who wasn't involved, a wicket or boundary that didn't happen, or a detail we don't record, such as the type of shot. It is tried up to 3 times. After that the feed shows only the plain result. The check is a set of rules, so it isn't perfect: an odd phrase, or a real number used in the wrong place, could still get past it.
 
+## Innings summary
+
+1. When an innings ends, our code works out its key moments, such as the top scorer, the best bowler and the biggest over. Each one becomes a plain sentence.
+2. The AI picks 3 and rewrites them, and sums up the innings from the total, overs and run rate. It never sees the balls.
+3. Each sentence is checked against the one fact it came from: its numbers, its names, and claims we have no data for. One wrong sentence rejects the whole draft.
+4. Our code adds the title and the result, so the AI can't name the wrong winner.
+
+- **There is always a summary.** After 3 failed tries, or with no AI key, the plain sentences are shown. The page says whether the AI wrote it.
+- **It can't delay a ball.** It runs after the ball is sent. A restart picks up any summary that was missed.
+- **It is reused.** When a match repeats and the facts are identical, the saved AI summary is used again. The demo needs only about 20, so Groq can be the backup here.
+- **Limit:** a real number used in the wrong place could still get past the check.
+
 ## Ask the match
 
 **The AI never writes the answer or sees the score.** That is how it is stopped from inventing a stat:
@@ -100,7 +113,7 @@ The remaining risk is that the AI misreads the question. So answers to counting 
 
 Questions the form can't express are marked "cannot", and the fan gets a fixed refusal. The cost is that some fair questions, such as partnerships, are refused too.
 
-**Limits:** Groq is the backup for chat and questions only. Commentary doesn't use it, because its free daily limit is small.
+**Limits:** Groq is the backup for chat, questions and innings summaries. Commentary doesn't use it, because its free daily limit is small.
 
 ## Scoring
 
