@@ -79,6 +79,10 @@ test("200 generated matches follow the laws", () => {
       for (const b of score.bowling) expect(parseFloat(b.overs)).toBeLessThanOrEqual(4);
     }
 
+    // Plain checks: expect() is slow when called for each of 50,000 balls.
+    const check = (ok: boolean, rule: string, i: number) => {
+      if (!ok) throw new Error(`Match ${seed}, ball ${i + 1}: ${rule}`);
+    };
     const out = new Set<string>();
     let freeHit = false;
     script.forEach((d, i) => {
@@ -88,19 +92,20 @@ test("200 generated matches follow the laws", () => {
         freeHit = false;
       } else {
         const newOver = previous.over !== d.over;
-        expect(previous.bowler !== d.bowler).toBe(newOver);
-        expect(d.ballInOver).toBe(newOver ? 1 : previous.ballInOver + (previous.isLegal ? 1 : 0));
+        const expectedBall = newOver ? 1 : previous.ballInOver + (previous.isLegal ? 1 : 0);
+        check((previous.bowler !== d.bowler) === newOver, "bowlers change every over", i);
+        check(d.ballInOver === expectedBall, "only legal balls count", i);
 
         // After a wicket the new batter takes the place of the one who is out.
         if (!previous.wicketKind) {
           const run = previous.runsOffBat + previous.extras - (previous.isLegal ? 0 : 1);
           const crossed = run % 2 === 1;
-          expect(d.striker === previous.striker).toBe(crossed === newOver);
+          check((d.striker === previous.striker) === (crossed === newOver), "strike changes", i);
         }
       }
-      expect(d.striker).not.toBe(d.nonStriker);
-      expect(out.has(d.striker) || out.has(d.nonStriker)).toBe(false);
-      if (freeHit) expect([null, "run_out"]).toContain(d.wicketKind);
+      check(d.striker !== d.nonStriker, "two different batters", i);
+      check(!out.has(d.striker) && !out.has(d.nonStriker), "nobody bats after getting out", i);
+      if (freeHit) check(!d.wicketKind || d.wicketKind === "run_out", "free hit", i);
       if (d.playerOut) out.add(d.playerOut);
       if (d.extraType === "no_ball") freeHit = true;
       else if (d.isLegal) freeHit = false;
