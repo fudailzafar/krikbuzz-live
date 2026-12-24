@@ -39,12 +39,20 @@ Created when the server starts, from the `ADMIN_*` and `FAN_*` variables. With t
 
 Anyone can also sign up as a fan. Signup can't create an admin.
 
+## The demo match
+
+The match with id `demo` starts with the server and never stops. It bowls a ball every 2.5 seconds, and when a match ends the next one begins. Teams and players are invented.
+
+It cycles through 10 generated matches. The same number always generates the same match, which lets the server carry on from the right ball after a restart.
+
+A second match, `exhibition`, waits for an admin to start it with `POST /api/matches/exhibition/simulate`. It plays once, and can be started again when it ends.
+
 ## Feature status
 
 | | Feature | Status |
 |---|---|---|
-| M1 | Auth and roles | Built. The first admin-only route arrives with the simulator |
-| M2 | Live feed | Tables only |
+| M1 | Auth and roles | Built |
+| M2 | Live feed | Simulator, scoring and API built. Scoreboard screen not started |
 | M3 | Realtime | Not started |
 | M4 | Predictions | Tables only |
 | M5 | Fan chat | Tables only |
@@ -57,3 +65,4 @@ Anyone can also sign up as a fan. Signup can't create an admin.
 |---|---|---|
 | 23 Dec | Claude Code | Planning the stack and schedule. Wrote the project setup, database schema, health check and tests from that plan. |
 | 23 Dec | Claude Code | Wrote signup, login, role checks, the sign-in screen and their tests. |
+| 24 Dec | Claude Code | Wrote the ball simulator, scoring rules, match endpoints and their tests. |

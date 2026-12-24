@@ -32,6 +32,17 @@ flowchart LR
 
 **`seq` and `round`:** the demo match loops forever. `seq` keeps increasing across loops, so a reconnecting client always knows what it missed. `round` counts the loops, so over 3 of one loop is separate from over 3 of the next.
 
+## Simulator
+
+- **Matches are generated from a seed.** The server knows where a match had got to by counting its saved balls, so a restart needs no extra saved state.
+- **Save first, then broadcast.** A fan can never see a ball that a reconnecting fan couldn't get from the database.
+- **Two servers can overlap safely.** During a deploy, both may try to save the same `seq`. The primary key lets one win. The other reads what it missed, broadcasts that, and carries on.
+- **Database errors don't end the match.** The same ball is tried again 2.5 seconds later.
+
+## Scoring
+
+Scores are never stored. They are added up from the balls, so they can't disagree with the feed. A T20 match is about 250 balls, which is cheap to add up. Wides and no-balls count as runs but not towards the over.
+
 ## Auth
 
 - Passwords are hashed with scrypt and a random salt.
@@ -42,6 +53,7 @@ flowchart LR
 
 ## Trade-offs
 
+- **Replay covers two rounds:** `GET /balls?since=` returns balls from the current and previous round, at least the last full match. The demo adds about 34,500 balls a day, so an unlimited replay would keep growing. A fan who was away longer should load the match again.
 - **Token in `localStorage`:** the contract asks for Bearer tokens, and this keeps fans logged in after a reload. The risk is that an injected script could read it, so user text is only ever rendered as text, never as HTML. Logging out removes the token from the browser but doesn't cancel it on the server.
 - **Login limits in memory:** they reset on restart and aren't shared between instances. More instances would keep them in Redis.
 
