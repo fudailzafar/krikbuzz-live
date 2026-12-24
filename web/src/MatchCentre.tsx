@@ -7,9 +7,10 @@ import {
   type InningsScore,
 } from "../../server/cricket/score";
 import type { BallMessage } from "../../server/matches/balls";
-import { ballKind, ballMark, ballOutcome, dismissalText } from "./ballText";
+import { ballKind, ballMark, ballOutcome, dismissalText } from "../../server/cricket/ballText";
 import type { FeedStatus } from "./liveFeed";
 import type { User } from "./api";
+import { AskPanel } from "./AskPanel";
 import { ChatPanel } from "./ChatPanel";
 import { LeaderboardPanel, Predictions } from "./Predictions";
 import { useMatch, type Match } from "./useMatch";
@@ -19,7 +20,7 @@ const FEED_STEP = 30;
 type Props = { matchId: string; user: User | null; onLogIn: () => void };
 
 export function MatchCentre({ matchId, user, onLogIn }: Props) {
-  const { state, balls, leaderboard, chat, feed, retry } = useMatch(matchId);
+  const { state, balls, commentary, leaderboard, chat, feed, retry } = useMatch(matchId);
 
   if (state.status === "loading") return <p role="status">Loading the match…</p>;
   if (state.status === "error") {
@@ -49,9 +50,10 @@ export function MatchCentre({ matchId, user, onLogIn }: Props) {
     );
   }
   return (
-    <LiveMatch match={state.match} balls={balls} feed={feed}>
+    <LiveMatch match={state.match} balls={balls} commentary={commentary} feed={feed}>
       <Predictions matchId={matchId} balls={balls} user={user} onLogIn={onLogIn} />
       <LeaderboardPanel rows={leaderboard} user={user} />
+      <AskPanel matchId={matchId} user={user} onLogIn={onLogIn} />
       {chatPanel}
     </LiveMatch>
   );
@@ -60,12 +62,14 @@ export function MatchCentre({ matchId, user, onLogIn }: Props) {
 type LiveProps = {
   match: Match;
   balls: BallMessage[];
+  /** AI lines by ball number. A ball has none until its line is written. */
+  commentary: Record<number, string>;
   feed: FeedStatus;
   /** Panels shown between the scoreboard and the ball feed. */
   children: ReactNode;
 };
 
-function LiveMatch({ match, balls, feed, children }: LiveProps) {
+function LiveMatch({ match, balls, commentary, feed, children }: LiveProps) {
   const last = balls.at(-1)!;
   const { innings, result } = useMemo(() => {
     const [first, second] = [1, 2].map((number) => {
@@ -83,6 +87,7 @@ function LiveMatch({ match, balls, feed, children }: LiveProps) {
 
   const current = innings.at(-1)!;
   const previous = innings.length > 1 ? innings[0] : undefined;
+  const latestLine = balls.slice(-BALLS_PER_OVER).reverse().find((ball) => commentary[ball.seq]);
   const thisOver = balls.filter((ball) => ball.innings === last.innings && ball.over === last.over);
 
   return (
@@ -120,12 +125,20 @@ function LiveMatch({ match, balls, feed, children }: LiveProps) {
             </li>
           ))}
         </ol>
+        {latestLine && (
+          <p className="latest-line">
+            <span className="ball-number">
+              {latestLine.over}.{latestLine.ballInOver}
+            </span>{" "}
+            {commentary[latestLine.seq]}
+          </p>
+        )}
         <Announcer balls={balls} score={current.score} team={current.team} />
       </section>
 
       {children}
 
-      <BallFeed balls={balls} />
+      <BallFeed balls={balls} commentary={commentary} />
 
       <section className="panel" aria-labelledby="scorecard-title">
         <h2 id="scorecard-title">Scorecard</h2>
@@ -204,7 +217,7 @@ function Announcer({ balls, score, team }: { balls: BallMessage[]; score: Inning
   );
 }
 
-function BallFeed({ balls }: { balls: BallMessage[] }) {
+function BallFeed({ balls, commentary }: Pick<LiveProps, "balls" | "commentary">) {
   const [limit, setLimit] = useState(FEED_STEP);
   return (
     <section className="panel" aria-labelledby="feed-title">
@@ -220,6 +233,7 @@ function BallFeed({ balls }: { balls: BallMessage[] }) {
               </span>
               <span>
                 {ball.bowler} to {ball.striker}, <strong className={ballKind(ball)}>{ballOutcome(ball)}</strong>
+                {commentary[ball.seq] && <span className="line">{commentary[ball.seq]}</span>}
               </span>
             </li>
           ))}

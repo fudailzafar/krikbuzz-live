@@ -1,4 +1,5 @@
 import type { BallMessage } from "../../server/matches/balls";
+import type { CommentaryLine } from "../../server/commentary/commentator";
 import type { ChatMessage } from "../../server/chat/message";
 import type { Leaderboard } from "../../server/predictions/store";
 
@@ -8,6 +9,7 @@ export type ServerMessage =
   | BallMessage
   | { type: "leaderboard"; leaderboard: Leaderboard }
   | { type: "chat"; message: ChatMessage }
+  | { type: "commentary"; lines: CommentaryLine[] }
   | { type: "heartbeat" };
 
 type Options = {

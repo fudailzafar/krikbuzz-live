@@ -1,4 +1,4 @@
-import type { Delivery } from "../../server/cricket/score";
+import type { Delivery } from "./score.js";
 
 const DISMISSALS: Record<string, string> = {
   bowled: "bowled",

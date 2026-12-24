@@ -105,7 +105,7 @@ function ChatForm({ matchId, onSent }: { matchId: string; onSent: (message: Chat
 
   return (
     <form onSubmit={send}>
-      <div className="chat-form">
+      <div className="inline-form">
         <input
           aria-label="Message"
           aria-describedby={errorId}

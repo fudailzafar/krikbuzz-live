@@ -32,10 +32,20 @@ type Run = {
   /** Sequence number of the last ball bowled. */
   seq: number;
   script: Delivery[];
+  /** The same balls from the last time this match was played, with their commentary. */
+  earlier: BallRow[];
 };
 
 const scriptFor = (round: number, teamA: string, teamB: string) =>
   createMatchScript(((round - 1) % SCRIPT_COUNT) + 1, findTeam(teamA), findTeam(teamB));
+
+/** The commentary written for this ball last time, if it really is the same ball. */
+function reuseCommentary(earlier: BallRow | undefined, ball: Delivery): string | null {
+  const isSame =
+    earlier !== undefined &&
+    (Object.keys(ball) as (keyof Delivery)[]).every((key) => earlier[key] === ball[key]);
+  return isSame ? earlier.commentary : null;
+}
 
 /** True for the last ball of an over, including one cut short by the end of the innings. */
 function endsOver(script: Delivery[], index: number): boolean {
@@ -52,6 +62,13 @@ export function createSimulator({
 }: Options) {
   const running = new Map<string, Promise<void>>();
   const stopping = new AbortController();
+
+  const loadEarlier = (matchId: string, round: number): Promise<BallRow[]> =>
+    db
+      .select()
+      .from(balls)
+      .where(and(eq(balls.matchId, matchId), eq(balls.round, round - SCRIPT_COUNT)))
+      .orderBy(asc(balls.seq));
 
   /** Marks a match live and works out where it had got to from its saved balls. */
   async function prepare(matchId: string): Promise<Run> {
@@ -76,12 +93,13 @@ export function createSimulator({
       index: bowled?.count ?? 0,
       seq: last?.seq ?? 0,
       script: scriptFor(round, teamA, teamB),
+      earlier: await loadEarlier(matchId, round),
     };
   }
 
   /** Saves the next ball, then announces it. Returns false when the match is over. */
   async function bowl(run: Run): Promise<boolean> {
-    let { round, index, script } = run;
+    let { round, index, script, earlier } = run;
     const startsRound = index >= script.length;
     if (startsRound) {
       if (run.matchId !== DEMO_MATCH_ID) {
@@ -91,14 +109,17 @@ export function createSimulator({
       round += 1;
       index = 0;
       script = scriptFor(round, run.teamA, run.teamB);
+      earlier = await loadEarlier(run.matchId, round);
     }
+    const delivery = script[index]!;
+    const commentary = reuseCommentary(earlier[index], delivery);
 
     const ball = await db.transaction(async (tx) => {
       // Waits for predictions being saved right now, and makes later ones see this ball.
       await tx.select({ id: matches.id }).from(matches).where(eq(matches.id, run.matchId)).for("update");
       const [saved] = await tx
         .insert(balls)
-        .values({ ...script[index]!, matchId: run.matchId, round, seq: run.seq + 1 })
+        .values({ ...delivery, commentary, matchId: run.matchId, round, seq: run.seq + 1 })
         .onConflictDoNothing()
         .returning();
       if (saved && startsRound) {
@@ -110,7 +131,7 @@ export function createSimulator({
     });
 
     if (ball) {
-      Object.assign(run, { round, script, index, seq: ball.seq });
+      Object.assign(run, { round, script, earlier, index, seq: ball.seq });
       announce(run, ball);
     } else {
       await catchUp(run);
@@ -134,6 +155,7 @@ export function createSimulator({
         run.round = ball.round;
         run.index = 0;
         run.script = scriptFor(ball.round, run.teamA, run.teamB);
+        run.earlier = await loadEarlier(run.matchId, ball.round);
       }
       run.seq = ball.seq;
       announce(run, ball);

@@ -407,16 +407,36 @@ tbody th {
   color: var(--accent);
 }
 
-.chat-form {
+.inline-form {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 0.5rem;
 }
 
-.chat-form input {
+.inline-form input {
   min-width: 0;
 }
 
-.chat-form + .error {
+.inline-form + .error {
   margin-top: 0.5rem;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.examples button {
+  font-size: 0.875rem;
+}
+
+.answer {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.feed .line {
+  display: block;
+  color: var(--muted);
 }

@@ -70,7 +70,8 @@ export const balls = pgTable(
     isLegal: boolean("is_legal").notNull().default(true),
     wicketKind: text("wicket_kind"),
     playerOut: text("player_out"),
-    // Filled in after the ball is broadcast, so AI never delays the feed.
+    // Written after the ball is sent, so AI never delays the feed. When the demo
+    // repeats a match, its lines are copied in with the ball.
     commentary: text("commentary"),
     createdAt: createdAt(),
   },

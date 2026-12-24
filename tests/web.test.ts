@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { BallMessage } from "../server/matches/balls";
-import { ballMark, ballOutcome } from "../web/src/ballText";
+import { ballMark, ballOutcome } from "../server/cricket/ballText";
 import { nextOver, overResult } from "../web/src/Predictions";
 import { addBalls, addMessages } from "../web/src/useMatch";
 

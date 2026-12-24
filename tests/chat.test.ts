@@ -6,9 +6,9 @@ import { createLlm, InputRefused } from "../server/ai/llm";
 import { createApp } from "../server/app";
 import { hasBlockedWord } from "../server/chat/blockedWords";
 import { createModerator, type Moderator } from "../server/chat/moderation";
-import { createChatLimiter } from "../server/chat/rateLimiter";
 import { openPglite, type DbHandle } from "../server/db/client";
 import { chatMessages } from "../server/db/schema";
+import { createRateLimiter } from "../server/rateLimiter";
 import { createHub, type Hub } from "../server/realtime/hub";
 import { seedMatches } from "../server/seed";
 import { idleSimulator, TEST_SECRET } from "./helpers";
@@ -114,7 +114,7 @@ test("of ten messages at once, five are posted. Other fans are not affected", as
 
 test("the limit covers any 10 seconds, not fixed blocks", () => {
   let now = 0;
-  const limiter = createChatLimiter(() => now);
+  const limiter = createRateLimiter(5, 10_000, () => now);
   const at = (time: number) => ((now = time), limiter.take("asha"));
   expect([0, 9000, 9000, 9000, 9000].map(at)).toEqual([0, 0, 0, 0, 0]);
   expect(at(9500)).toBe(1);

@@ -5,12 +5,14 @@ import type { Db } from "../db/client.js";
 import { chatMessages, users } from "../db/schema.js";
 import { HttpError } from "../errors.js";
 import { findMatch } from "../matches/find.js";
+import { createRateLimiter } from "../rateLimiter.js";
 import type { Hub } from "../realtime/hub.js";
 import { MAX_MESSAGE_LENGTH, type ChatMessage } from "./message.js";
 import type { Moderator } from "./moderation.js";
-import { createChatLimiter } from "./rateLimiter.js";
 
 const HISTORY_SIZE = 50;
+const MAX_MESSAGES = 5;
+const WINDOW_MS = 10_000;
 
 const chatBody = z.object({
   text: z
@@ -35,7 +37,7 @@ type Options = {
 
 export function chatRoutes({ db, signedIn, moderate, publish }: Options): Router {
   const router = Router();
-  const limiter = createChatLimiter();
+  const limiter = createRateLimiter(MAX_MESSAGES, WINDOW_MS);
 
   router.post("/:id/chat", signedIn, async (req, res) => {
     const { text } = chatBody.parse(req.body);

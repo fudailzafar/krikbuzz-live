@@ -10,6 +10,10 @@ export type JsonRequest = {
   schema: object;
   /** Limit for each provider. */
   timeoutMs: number;
+  /** Work nobody is waiting for. It never uses the backup, which has a small daily limit. */
+  background?: boolean;
+  /** A little more thinking, for questions that need it. */
+  careful?: boolean;
 };
 
 /** The provider refused to read the input because of what it says. */
@@ -28,7 +32,7 @@ export function createLlm({ geminiKey, groqKey }: Keys): Llm | null {
 
   return {
     async askJson(request) {
-      for (const provider of providers) {
+      for (const provider of request.background ? providers.slice(0, 1) : providers) {
         try {
           return JSON.parse(await provider.ask(request));
         } catch (err) {
@@ -58,7 +62,7 @@ type GeminiReply = {
 };
 type GroqReply = { choices?: { message?: { content?: string } }[] };
 
-async function askGemini(key: string, { system, input, schema, timeoutMs }: JsonRequest): Promise<string> {
+async function askGemini(key: string, { system, input, schema, timeoutMs, careful }: JsonRequest): Promise<string> {
   const data = await post<GeminiReply>(
     `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
     { "x-goog-api-key": key },
@@ -68,7 +72,7 @@ async function askGemini(key: string, { system, input, schema, timeoutMs }: Json
       generationConfig: {
         responseMimeType: "application/json",
         responseJsonSchema: schema,
-        thinkingConfig: { thinkingLevel: "minimal" },
+        thinkingConfig: { thinkingLevel: careful ? "LOW" : "MINIMAL" },
       },
     },
     timeoutMs,

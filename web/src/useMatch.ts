@@ -24,6 +24,10 @@ export function addBalls(current: readonly BallMessage[], incoming: readonly Bal
 }
 
 const CHAT_SHOWN = 100;
+// Asked for again after a reconnect, to pick up commentary written meanwhile.
+const BALLS_REPEATED = 30;
+// More than one whole match, so a page left open for days doesn't keep growing.
+const COMMENTARY_KEPT = 400;
 
 /** Adds messages in the order they were saved, without repeats. */
 export function addMessages(current: readonly ChatMessage[], incoming: readonly ChatMessage[]) {
@@ -41,6 +45,7 @@ export type Chat = {
 export function useMatch(matchId: string) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [balls, setBalls] = useState<BallMessage[]>([]);
+  const [commentary, setCommentary] = useState<Record<number, string>>({});
   const [leaderboard, setLeaderboard] = useState<Leaderboard>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatStatus, setChatStatus] = useState<Chat["status"]>("loading");
@@ -64,6 +69,7 @@ export function useMatch(matchId: string) {
     let flushTimer: ReturnType<typeof setTimeout> | undefined;
     setState({ status: "loading" });
     setBalls([]);
+    setCommentary({});
     setMessages([]);
     setChatStatus("loading");
 
@@ -80,15 +86,23 @@ export function useMatch(matchId: string) {
 
       let since = roundStartsAfter;
       let queue: BallMessage[] = [];
+      let lines: Record<number, string> = {};
       const flush = () => {
         const batch = queue;
+        const written = lines;
         queue = [];
+        lines = {};
         flushTimer = undefined;
         setBalls((current) => addBalls(current, batch));
+        // Kept apart from the balls, as a line can arrive before or after its ball.
+        setCommentary((current) => {
+          const recent = Object.entries({ ...current, ...written }).slice(-COMMENTARY_KEPT);
+          return Object.fromEntries(recent);
+        });
       };
       stopFeed = followMatch({
         matchId,
-        getSince: () => since,
+        getSince: () => (since === roundStartsAfter ? since : Math.max(0, since - BALLS_REPEATED)),
         onStatus: (status) => {
           setFeed(status);
           // Loaded after joining, so no message falls between the two. Also
@@ -98,10 +112,13 @@ export function useMatch(matchId: string) {
         onMessage: (message) => {
           if (message.type === "leaderboard") setLeaderboard(message.leaderboard);
           if (message.type === "chat") setMessages((current) => addMessages(current, [message.message]));
-          if (message.type !== "ball") return;
-          const ball = message;
-          since = Math.max(since, ball.seq);
-          queue.push(ball);
+          if (message.type === "commentary") {
+            for (const line of message.lines) lines[line.seq] = line.text;
+          } else if (message.type === "ball") {
+            since = Math.max(since, message.seq);
+            queue.push(message);
+            if (message.commentary) lines[message.seq] = message.commentary;
+          } else return;
           // A replay can bring hundreds of balls at once. Draw them together.
           flushTimer ??= setTimeout(flush, 0);
         },
@@ -124,5 +141,5 @@ export function useMatch(matchId: string) {
     [],
   );
   const chat: Chat = { messages, status: chatStatus, add, retry: loadChat };
-  return { state, balls, leaderboard, chat, feed, retry };
+  return { state, balls, commentary, leaderboard, chat, feed, retry };
 }

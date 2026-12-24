@@ -2,6 +2,8 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { sql } from "drizzle-orm";
 import express, { type Express } from "express";
+import type { Llm } from "./ai/llm.js";
+import { askRoutes } from "./ask/routes.js";
 import { requireAuth } from "./auth/middleware.js";
 import { authRoutes } from "./auth/routes.js";
 import { createTokens } from "./auth/token.js";
@@ -18,7 +20,8 @@ type AppOptions = {
   db: Db;
   jwtSecret: string;
   simulator: Pick<Simulator, "start">;
-  /** Checks chat messages. Word list only unless an AI moderator is given. */
+  /** Without one, chat uses the word list only and Ask the match is off. */
+  llm?: Llm | null;
   moderate?: Moderator;
   /** Sends a message to everyone watching a match. */
   publish?: Hub["publish"];
@@ -29,7 +32,8 @@ export function createApp({
   db,
   jwtSecret,
   simulator,
-  moderate = createModerator(),
+  llm = null,
+  moderate = createModerator(llm),
   publish = () => {},
   webDir = path.resolve("dist/web"),
 }: AppOptions): Express {
@@ -55,6 +59,7 @@ export function createApp({
   app.use("/api/matches", matchRoutes({ db, signedIn, simulator }));
   app.use("/api/matches", predictionRoutes({ db, signedIn }));
   app.use("/api/matches", chatRoutes({ db, signedIn, moderate, publish }));
+  app.use("/api/matches", askRoutes({ db, signedIn, llm }));
 
   app.use("/api", () => {
     throw new HttpError(404, "Not found");
