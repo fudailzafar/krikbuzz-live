@@ -1,6 +1,8 @@
 import { createServer } from "node:http";
+import { createLlm } from "./ai/llm.js";
 import { createApp } from "./app.js";
-import { isProduction, jwtSecret, port } from "./config.js";
+import { createModerator } from "./chat/moderation.js";
+import { aiKeys, isProduction, jwtSecret, port } from "./config.js";
 import { createSimulator } from "./cricket/simulator.js";
 import { openDatabase } from "./db/client.js";
 import { getLeaderboard } from "./predictions/store.js";
@@ -23,8 +25,18 @@ const simulator = createSimulator({
   },
 });
 
+const llm = createLlm(aiKeys);
+if (!llm) console.warn("No AI key is set. Chat is checked by the word list only.");
+const app = createApp({
+  db,
+  jwtSecret,
+  simulator,
+  moderate: createModerator(llm),
+  publish: hub.publish,
+});
+
 // The API and the WebSocket hub share one server and one port.
-const server = createServer(createApp({ db, jwtSecret, simulator }));
+const server = createServer(app);
 server.on("upgrade", hub.handleUpgrade);
 server.listen(port, () => console.log(`Krikbuzz Live is listening on port ${port}`));
 await simulator.resume();

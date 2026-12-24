@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { Router } from "express";
 import { z } from "zod";
+import { hasBlockedWord } from "../chat/blockedWords.js";
 import type { Db } from "../db/client.js";
 import { users } from "../db/schema.js";
 import { HttpError } from "../errors.js";
@@ -22,7 +23,9 @@ const signupBody = z.object({
     .trim()
     .min(1, "Enter your name")
     .max(60, "Use at most 60 characters for the name")
-    .regex(/^\P{Cc}*$/u, "The name has characters that aren't allowed"),
+    .regex(/^\P{Cc}*$/u, "The name has characters that aren't allowed")
+    // Names appear in the chat and on the leaderboard.
+    .refine((name) => !hasBlockedWord(name), "Choose a different name"),
 });
 
 const loginBody = z.object({ email, password: z.string().min(1).max(128) });

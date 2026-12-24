@@ -13,3 +13,7 @@ function readJwtSecret(): string {
 
 export const port = Number(process.env.PORT) || 3000;
 export const jwtSecret = readJwtSecret();
+export const aiKeys = {
+  geminiKey: process.env.GEMINI_API_KEY,
+  groqKey: process.env.GROQ_API_KEY,
+};
