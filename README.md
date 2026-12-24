@@ -48,6 +48,12 @@ It cycles through 10 generated matches. The same number always generates the sam
 
 A second match, `exhibition`, waits for an admin to start it with `POST /api/matches/exhibition/simulate`. It plays once, and can be started again when it ends. Watch it at `/?match=exhibition`.
 
+## Predictions
+
+`over` is zero-based, like the `over` on every ball. While `"over": 6` is being bowled, the next over is `7`. The app shows this to fans as "8th over".
+
+An over can be predicted until its first ball. The app offers the next over; the API also accepts later overs. Both innings count towards one leaderboard, which starts fresh when the demo begins a new match.
+
 ## Feature status
 
 | | Feature | Status |
@@ -55,7 +61,7 @@ A second match, `exhibition`, waits for an admin to start it with `POST /api/mat
 | M1 | Auth and roles | Built |
 | M2 | Live feed | Built |
 | M3 | Realtime | Built. Passes the 50-client test locally, not yet on a live link |
-| M4 | Predictions | Tables only |
+| M4 | Predictions | Built |
 | M5 | Fan chat | Tables only |
 | M6 | AI | Not started |
 | M7 | Product quality | In progress: mobile layout and loading, empty and error states for the match page |
@@ -68,3 +74,4 @@ A second match, `exhibition`, waits for an admin to start it with `POST /api/mat
 | 23 Dec | Claude Code | Wrote signup, login, role checks, the sign-in screen and their tests. |
 | 24 Dec | Claude Code | Wrote the ball simulator, scoring rules, match endpoints and their tests. |
 | 24 Dec | Claude Code | Wrote the WebSocket hub, reconnect logic, scoreboard, load test and their tests. |
+| 24 Dec | Claude Code | Wrote predictions, locking, scoring, the leaderboard and their tests. |

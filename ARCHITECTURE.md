@@ -60,6 +60,13 @@ Joining before reading is what closes the gap. If the server read first, a ball 
 
 Without `since`, a client gets live balls only.
 
+## Predictions
+
+- **Locking:** an over is locked once its first ball is saved. Bowling a ball and saving a prediction both lock the match row, so an over can't start halfway through a prediction being checked. Predictions share the lock, so fans don't block each other.
+- **No doubles:** the table's primary key allows one prediction per fan per over, even with simultaneous requests.
+- **Scoring:** points are given in the same transaction as the over's last ball. A crash can't leave an over unscored or score it twice. If an innings ends partway through an over, it is scored on the runs made. Overs that are never bowled get no points.
+- **Live leaderboard:** the server reads it once per over and sends it to every fan, instead of every fan asking for it. It shows the top 50.
+
 ## Scoring
 
 The web app uses the same scoring code as the server, so the scoreboard and the API agree.
@@ -83,4 +90,4 @@ Scores are never stored. They are added up from the balls, so they can't disagre
 
 - **One process:** the API, hub and simulator share a server. It is simple and fast, but one server limits how many fans can connect. More instances would need Redis pub/sub and a single simulator.
 - **Plain `ws`, not Socket.IO:** the required contract is a plain WebSocket at `/ws`.
-- **PGlite locally, Postgres in production:** no database to install and fast tests. The risk is small differences between the two, so realtime is also tested on the live link.
+- **PGlite locally, Postgres in production:** no database to install and fast tests. The risk is small differences between the two, so the over lock and overlapping servers were also checked by hand on a real Postgres, and realtime is tested on the live link.
