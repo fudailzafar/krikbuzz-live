@@ -29,8 +29,14 @@ const NUMBER_WORDS: Record<string, number> = {
   eighty: 80, ninety: 90, hundred: 100, century: 100,
 };
 
+/** The numbers written as words in a text. */
+export const numberWords = (text: string): number[] =>
+  Object.entries(NUMBER_WORDS)
+    .filter(([word]) => new RegExp(`\\b${word}\\b`, "i").test(text))
+    .map(([, n]) => n);
+
 // Things our data doesn't record, so a line that mentions one made it up.
-const NOT_RECORDED =
+export const NOT_RECORDED =
   /\b(drives?|driven|drove|pull(s|ed)?|hook(s|ed)?|sweeps?|swept|cuts?|flick(s|ed)?|loft(s|ed)?|edge[sd]?|glance[sd]?|yorkers?|bouncers?|googly|full toss|covers?|mid-?(on|off|wicket)|long-?(on|off)|slips?|point|third man|(fine|square) leg|straight|keeper|stumps?|spin(s|ner)?|pace|swing(s|ing)?|crowd|stands|fielders?)\b/i;
 
 /** Checks a line against the ball. A wrong line is thrown away, never shown. */
@@ -40,10 +46,7 @@ export function isAccurate(line: string, ball: Delivery, facts: BallFacts, teams
   const { id, ...told } = facts;
   const known = new Set(JSON.stringify(told).match(/\d+/g)?.map(Number));
   known.add(ball.runsOffBat).add(ball.extras).add(ball.runsOffBat + ball.extras);
-  const said = (line.match(/\d+/g) ?? []).map(Number);
-  for (const [word, n] of Object.entries(NUMBER_WORDS)) {
-    if (new RegExp(`\\b${word}\\b`, "i").test(line)) said.push(n);
-  }
+  const said = [...(line.match(/\d+/g) ?? []).map(Number), ...numberWords(line)];
   if (said.some((n) => !known.has(n))) return false;
 
   // A 6 can also come from the score, so big moments are checked against the ball itself.

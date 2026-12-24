@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { BallMessage } from "../../server/matches/balls";
 import type { ChatMessage } from "../../server/chat/message";
 import type { Leaderboard } from "../../server/predictions/store";
+import type { InningsSummary } from "../../server/summary/summarizer";
 import { api, ApiError } from "./api";
 import { followMatch, type FeedStatus } from "./liveFeed";
 
@@ -35,6 +36,18 @@ export function addMessages(current: readonly ChatMessage[], incoming: readonly 
   return [...byId.values()].sort((a, b) => a.id - b.id).slice(-CHAT_SHOWN);
 }
 
+/** Adds summaries without repeats, newest first. Keeps this match and the last one. */
+export function addSummaries(current: readonly InningsSummary[], incoming: readonly InningsSummary[]) {
+  const byInnings = new Map([...current, ...incoming].map((s) => [`${s.round}/${s.innings}`, s]));
+  return [...byInnings.values()].sort((a, b) => b.round - a.round || b.innings - a.innings).slice(0, 4);
+}
+
+export type Summaries = {
+  list: InningsSummary[];
+  status: "loading" | "ready" | "error";
+  retry: () => void;
+};
+
 export type Chat = {
   messages: ChatMessage[];
   status: "loading" | "ready" | "error";
@@ -49,6 +62,8 @@ export function useMatch(matchId: string) {
   const [leaderboard, setLeaderboard] = useState<Leaderboard>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatStatus, setChatStatus] = useState<Chat["status"]>("loading");
+  const [summaries, setSummaries] = useState<InningsSummary[]>([]);
+  const [summaryStatus, setSummaryStatus] = useState<Summaries["status"]>("loading");
   const [feed, setFeed] = useState<FeedStatus>("connecting");
   const [attempt, setAttempt] = useState(0);
 
@@ -63,6 +78,17 @@ export function useMatch(matchId: string) {
     }
   }, [matchId]);
 
+  const loadSummaries = useCallback(async () => {
+    try {
+      const path = `/matches/${encodeURIComponent(matchId)}/summaries`;
+      const loaded = await api<{ summaries: InningsSummary[] }>(path);
+      setSummaries((current) => addSummaries(current, loaded.summaries));
+      setSummaryStatus("ready");
+    } catch {
+      setSummaryStatus((current) => (current === "ready" ? current : "error"));
+    }
+  }, [matchId]);
+
   useEffect(() => {
     let cancelled = false;
     let stopFeed = () => {};
@@ -72,6 +98,8 @@ export function useMatch(matchId: string) {
     setCommentary({});
     setMessages([]);
     setChatStatus("loading");
+    setSummaries([]);
+    setSummaryStatus("loading");
 
     async function open() {
       const path = `/matches/${encodeURIComponent(matchId)}`;
@@ -107,11 +135,15 @@ export function useMatch(matchId: string) {
           setFeed(status);
           // Loaded after joining, so no message falls between the two. Also
           // brings back what was said while a fan was disconnected.
-          if (status === "live") void loadChat();
+          if (status === "live") {
+            void loadChat();
+            void loadSummaries();
+          }
         },
         onMessage: (message) => {
           if (message.type === "leaderboard") setLeaderboard(message.leaderboard);
           if (message.type === "chat") setMessages((current) => addMessages(current, [message.message]));
+          if (message.type === "summary") setSummaries((current) => addSummaries(current, [message.summary]));
           if (message.type === "commentary") {
             for (const line of message.lines) lines[line.seq] = line.text;
           } else if (message.type === "ball") {
@@ -135,7 +167,7 @@ export function useMatch(matchId: string) {
       clearTimeout(flushTimer);
       stopFeed();
     };
-  }, [matchId, attempt, loadChat]);
+  }, [matchId, attempt, loadChat, loadSummaries]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const add = useCallback(
@@ -143,5 +175,14 @@ export function useMatch(matchId: string) {
     [],
   );
   const chat: Chat = { messages, status: chatStatus, add, retry: loadChat };
-  return { state, balls, commentary, leaderboard, chat, feed, retry };
+  return {
+    state,
+    balls,
+    commentary,
+    leaderboard,
+    chat,
+    summaries: { list: summaries, status: summaryStatus, retry: loadSummaries } satisfies Summaries,
+    feed,
+    retry,
+  };
 }

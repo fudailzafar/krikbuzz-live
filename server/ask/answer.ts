@@ -1,4 +1,4 @@
-import { dismissalText } from "../cricket/ballText.js";
+import { dismissalText, plural } from "../cricket/ballText.js";
 import {
   BALLS_PER_OVER,
   describeResult,
@@ -247,5 +247,3 @@ function measureBalls(balls: readonly Delivery[], metric: Metric, byBatter: bool
     }
   }
 }
-
-const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;

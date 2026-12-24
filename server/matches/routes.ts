@@ -6,6 +6,7 @@ import type { Simulator } from "../cricket/simulator.js";
 import type { Db } from "../db/client.js";
 import { balls, matches } from "../db/schema.js";
 import { HttpError } from "../errors.js";
+import { recentSummaries } from "../summary/summarizer.js";
 import { ballsSince, seqParam, toBallMessage } from "./balls.js";
 import { findMatch } from "./find.js";
 
@@ -49,6 +50,11 @@ export function matchRoutes({ db, signedIn, simulator }: Options): Router {
     const rows = await ballsSince(db, req.params.id, since.data);
     if (!rows) throw new HttpError(404, "Match not found");
     res.json({ balls: rows.map(toBallMessage) });
+  });
+
+  router.get("/:id/summaries", async (req, res) => {
+    const match = await findMatch(db, req.params.id);
+    res.json({ summaries: await recentSummaries(db, match.id, match.currentRound) });
   });
 
   router.post("/:id/simulate", signedIn, requireAdmin, async (req, res) => {

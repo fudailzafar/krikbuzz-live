@@ -2,6 +2,7 @@ import type { BallMessage } from "../../server/matches/balls";
 import type { CommentaryLine } from "../../server/commentary/commentator";
 import type { ChatMessage } from "../../server/chat/message";
 import type { Leaderboard } from "../../server/predictions/store";
+import type { InningsSummary } from "../../server/summary/summarizer";
 
 export type FeedStatus = "connecting" | "live" | "reconnecting";
 
@@ -10,6 +11,7 @@ export type ServerMessage =
   | { type: "leaderboard"; leaderboard: Leaderboard }
   | { type: "chat"; message: ChatMessage }
   | { type: "commentary"; lines: CommentaryLine[] }
+  | { type: "summary"; summary: InningsSummary }
   | { type: "heartbeat" };
 
 type Options = {

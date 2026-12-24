@@ -9,7 +9,8 @@ const DISMISSALS: Record<string, string> = {
 
 export const dismissalText = (kind: string) => DISMISSALS[kind] ?? kind;
 
-const runs = (n: number) => `${n} run${n === 1 ? "" : "s"}`;
+export const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+const runs = (n: number) => plural(n, "run");
 
 /** The short mark used in "this over": 4, W, 1wd, 2nb, 1lb. */
 export function ballMark(ball: Delivery): string {

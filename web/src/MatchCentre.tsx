@@ -13,6 +13,7 @@ import type { User } from "./api";
 import { AskPanel } from "./AskPanel";
 import { ChatPanel } from "./ChatPanel";
 import { LeaderboardPanel, Predictions } from "./Predictions";
+import { SummaryPanel } from "./SummaryPanel";
 import { useMatch, type Match } from "./useMatch";
 
 const FEED_FIRST = 6;
@@ -26,7 +27,7 @@ type Props = {
 };
 
 export function MatchCentre({ matchId, user, onLogIn }: Props) {
-  const { state, balls, commentary, leaderboard, chat, feed, retry } = useMatch(matchId);
+  const { state, balls, commentary, leaderboard, chat, summaries, feed, retry } = useMatch(matchId);
 
   if (state.status === "loading") return <p role="status">Loading the match…</p>;
   if (state.status === "error") {
@@ -66,6 +67,7 @@ export function MatchCentre({ matchId, user, onLogIn }: Props) {
       predictions={
         <Predictions matchId={matchId} balls={balls} user={user} onLogIn={() => onLogIn("predict")} />
       }
+      summary={<SummaryPanel summaries={summaries} round={balls.at(-1)!.round} />}
       side={
         <>
           {chatPanel}
@@ -113,11 +115,12 @@ type LiveProps = {
   commentary: Record<number, string>;
   feed: FeedStatus;
   predictions: ReactNode;
+  summary: ReactNode;
   /** Beside the match on wide screens, below the ball feed on phones. */
   side: ReactNode;
 };
 
-function LiveMatch({ match, balls, commentary, feed, predictions, side }: LiveProps) {
+function LiveMatch({ match, balls, commentary, feed, predictions, summary, side }: LiveProps) {
   const last = balls.at(-1)!;
   const { innings, result } = useMemo(() => {
     const [first, second] = [1, 2].map((number) => {
@@ -191,6 +194,7 @@ function LiveMatch({ match, balls, commentary, feed, predictions, side }: LivePr
 
         {predictions}
         <BallFeed balls={balls} commentary={commentary} />
+        {summary}
       </div>
 
       <div className="stack side">{side}</div>

@@ -84,6 +84,26 @@ export const balls = pgTable(
   ],
 );
 
+export const inningsSummaries = pgTable(
+  "innings_summaries",
+  {
+    matchId: text("match_id")
+      .notNull()
+      .references(() => matches.id, { onDelete: "cascade" }),
+    round: integer("round").notNull(),
+    innings: integer("innings").notNull(),
+    title: text("title").notNull(),
+    text: text("text").notNull(),
+    highlights: text("highlights").array().notNull(),
+    // False when the AI was off or wrong, and the plain facts are shown instead.
+    byAi: boolean("by_ai").notNull(),
+    // What the summary was written from, as JSON. The same facts reuse the same summary.
+    facts: text("facts").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.matchId, t.round, t.innings] })],
+);
+
 export const predictions = pgTable(
   "predictions",
   {

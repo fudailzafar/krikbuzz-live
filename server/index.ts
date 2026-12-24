@@ -8,6 +8,7 @@ import { openDatabase } from "./db/client.js";
 import { getLeaderboard } from "./predictions/store.js";
 import { createHub } from "./realtime/hub.js";
 import { seedMatches, seedUsers } from "./seed.js";
+import { createSummarizer } from "./summary/summarizer.js";
 
 const { db, close } = await openDatabase(process.env.DATABASE_URL, isProduction);
 await seedUsers(db, process.env);
@@ -15,14 +16,16 @@ await seedMatches(db);
 
 const hub = createHub({ db });
 const llm = createLlm(aiKeys);
-if (!llm) console.warn("No AI key is set: no commentary, no Ask the match, and chat uses the word list only.");
+if (!llm) console.warn("No AI key is set: no commentary, no Ask the match, plain innings summaries, and chat uses the word list only.");
 const commentator = createCommentator({ db, llm, publish: hub.publish });
+const summarizer = createSummarizer({ db, llm, publish: hub.publish });
 const simulator = createSimulator({
   db,
   onBall: (ball) => {
-    // Fans get the ball first. Its commentary follows when it is ready.
+    // Fans get the ball first. The AI text follows when it is ready.
     hub.broadcastBall(ball);
     commentator.onBall(ball);
+    summarizer.onBall(ball);
   },
   // Read once and sent to everyone, instead of every fan asking for it.
   onStandings: (matchId) => {
@@ -46,12 +49,14 @@ server.on("upgrade", hub.handleUpgrade);
 server.listen(port, () => console.log(`Krikbuzz Live is listening on port ${port}`));
 // First, so it finds the balls that were missed and not the new ones.
 await commentator.resume();
+await summarizer.resume();
 await simulator.resume();
 
 async function shutdown() {
   // Don't let a stuck connection block a redeploy.
   setTimeout(() => process.exit(1), 10_000).unref();
   commentator.stop();
+  summarizer.stop();
   await simulator.stop();
   // Fans reconnect to the new server and catch up from their last ball.
   hub.close();
