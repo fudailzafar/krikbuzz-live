@@ -2,6 +2,8 @@
 
 A real-time cricket match centre: live score, ball-by-ball feed, over predictions, fan chat and AI answers grounded in match data. Built solo for Round 2 of India AI Open (Full Stack Developer, Build level).
 
+How it works: [ARCHITECTURE.md](ARCHITECTURE.md). Why it looks the way it does: [DESIGN.md](DESIGN.md).
+
 **Live link:** not deployed yet
 
 ## Setup
@@ -102,3 +104,4 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 | 24 Dec | Claude Code | Reviewed the interface, then fixed the layout, page states, keyboard focus and screen-reader gaps. |
 | 24 Dec | Claude Code | Wrote the innings summary, its accuracy checks and their tests. |
 | 24 Dec | Claude Code | Wrote the offline scorecard, service worker and their tests. |
+| 24 Dec | Claude Code | Did desk research on fans and rival apps, then designed and wrote the new interface described in DESIGN.md. |
