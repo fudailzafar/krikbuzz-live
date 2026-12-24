@@ -82,7 +82,7 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 | M4 | Predictions | Built |
 | M5 | Fan chat | Built. The AI check is tested with fake replies, not yet with a real key |
 | M6 | AI | Built: commentary and Ask the match. Tested with fake AI replies, not yet with a real key |
-| M7 | Product quality | In progress: mobile layout and loading, empty and error states for the match page |
+| M7 | Product quality | Built: phone and desktop layouts, loading, empty, error and lost-connection states, keyboard use and screen-reader announcements. Not yet tried with a real screen reader. |
 
 ## AI usage log
 
@@ -95,3 +95,4 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 | 24 Dec | Claude Code | Wrote predictions, locking, scoring, the leaderboard and their tests. |
 | 24 Dec | Claude Code | Wrote fan chat, the rate limit, moderation, the Gemini and Groq client and their tests. |
 | 24 Dec | Claude Code | Wrote AI commentary, the accuracy checks, Ask the match and their tests. |
+| 24 Dec | Claude Code | Reviewed the interface, then fixed the layout, page states, keyboard focus and screen-reader gaps. |
