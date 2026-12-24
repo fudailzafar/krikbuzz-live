@@ -27,7 +27,7 @@ Open http://localhost:5173.
 
 Migrations run when the server starts.
 
-`.env.example` explains each variable. In production, `DATABASE_URL` and `JWT_SECRET` are required and the server won't start without them.
+`.env.example` explains each variable. In production, `DATABASE_URL` and `JWT_SECRET` are required and the server won't start without them. `GEMINI_API_KEY` and `GROQ_API_KEY` are optional: without them, chat is checked by a blocked-word list only.
 
 ## Test logins
 
@@ -54,6 +54,18 @@ A second match, `exhibition`, waits for an admin to start it with `POST /api/mat
 
 An over can be predicted until its first ball. The app offers the next over; the API also accepts later overs. Both innings count towards one leaderboard, which starts fresh when the demo begins a new match.
 
+## Fan chat
+
+Anyone can read the chat. Logged-in fans can post up to 300 characters.
+
+| Response | When |
+|---|---|
+| `201` | Posted, and sent to everyone watching that match |
+| `422` | Blocked as abusive |
+| `429` | More than 5 messages in 10 seconds. `Retry-After` gives the seconds to wait. Blocked messages count too |
+
+`GET /api/matches/:id/chat` returns the latest 50 messages. New ones arrive on the WebSocket as `{"type":"chat","message":{...}}`.
+
 ## Feature status
 
 | | Feature | Status |
@@ -62,7 +74,7 @@ An over can be predicted until its first ball. The app offers the next over; the
 | M2 | Live feed | Built |
 | M3 | Realtime | Built. Passes the 50-client test locally, not yet on a live link |
 | M4 | Predictions | Built |
-| M5 | Fan chat | Tables only |
+| M5 | Fan chat | Built. The AI check is tested with fake replies, not yet with a real key |
 | M6 | AI | Not started |
 | M7 | Product quality | In progress: mobile layout and loading, empty and error states for the match page |
 
@@ -75,3 +87,4 @@ An over can be predicted until its first ball. The app offers the next over; the
 | 24 Dec | Claude Code | Wrote the ball simulator, scoring rules, match endpoints and their tests. |
 | 24 Dec | Claude Code | Wrote the WebSocket hub, reconnect logic, scoreboard, load test and their tests. |
 | 24 Dec | Claude Code | Wrote predictions, locking, scoring, the leaderboard and their tests. |
+| 24 Dec | Claude Code | Wrote fan chat, the rate limit, moderation, the Gemini and Groq client and their tests. |

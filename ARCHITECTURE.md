@@ -67,6 +67,19 @@ Without `since`, a client gets live balls only.
 - **Scoring:** points are given in the same transaction as the over's last ball. A crash can't leave an over unscored or score it twice. If an innings ends partway through an over, it is scored on the runs made. Overs that are never bowled get no points.
 - **Live leaderboard:** the server reads it once per over and sends it to every fan, instead of every fan asking for it. It shows the top 50.
 
+## Fan chat
+
+Each message goes through these steps in order, cheapest first:
+
+1. **Rate limit:** 5 messages in any 10 seconds for each fan. Blocked messages count, so nobody can flood the AI.
+2. **Word list:** blocks words that are abusive in any sentence, in English, Hindi and Tamil. It sees through tricks such as `sh1t`, `f*ck` and `f u c k`. Signup names are checked with it too.
+3. **AI check:** Gemini judges what a list can't, such as insults made of ordinary words. Groq is the backup. Each gets 2 seconds.
+4. **Save, then send** to everyone watching the match.
+
+- **If both AI providers fail,** a message that passed the word list is posted. An outage then weakens moderation instead of stopping the chat.
+- **Prompt injection:** the message is sent as data, separate from the rules, and the AI can only answer `allow` or `block`. The worst a trick can do is get one message past the AI check.
+- **Reconnecting:** the browser loads the latest 50 messages after it joins the match, and drops repeats by id. A fan who was away for more than 50 messages sees only the latest ones. That is fine for chat, but not for balls, which are replayed in full.
+
 ## Scoring
 
 The web app uses the same scoring code as the server, so the scoreboard and the API agree.
@@ -86,7 +99,7 @@ Scores are never stored. They are added up from the balls, so they can't disagre
 
 - **Replay covers two rounds:** `GET /balls?since=` returns balls from the current and previous round, at least the last full match. The demo adds about 34,500 balls a day, so an unlimited replay would keep growing. A fan who was away longer should load the match again.
 - **Token in `localStorage`:** the contract asks for Bearer tokens, and this keeps fans logged in after a reload. The risk is that an injected script could read it, so user text is only ever rendered as text, never as HTML. Logging out removes the token from the browser but doesn't cancel it on the server.
-- **Login limits in memory:** they reset on restart and aren't shared between instances. More instances would keep them in Redis.
+- **Login and chat limits in memory:** they reset on restart and aren't shared between instances. More instances would keep them in Redis.
 
 - **One process:** the API, hub and simulator share a server. It is simple and fast, but one server limits how many fans can connect. More instances would need Redis pub/sub and a single simulator.
 - **Plain `ws`, not Socket.IO:** the required contract is a plain WebSocket at `/ws`.
