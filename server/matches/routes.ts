@@ -7,12 +7,7 @@ import type { Db } from "../db/client.js";
 import { balls, matches } from "../db/schema.js";
 import { HttpError } from "../errors.js";
 import { ballsSince, seqParam, toBallMessage } from "./balls.js";
-
-async function findMatch(db: Db, id: string) {
-  const [match] = await db.select().from(matches).where(eq(matches.id, id));
-  if (!match) throw new HttpError(404, "Match not found");
-  return match;
-}
+import { findMatch } from "./find.js";
 
 type Options = { db: Db; signedIn: RequestHandler; simulator: Pick<Simulator, "start"> };
 

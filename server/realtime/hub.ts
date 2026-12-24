@@ -126,6 +126,12 @@ export function createHub({ db, heartbeatMs = HEARTBEAT_MS }: { db: Db; heartbea
       }
     },
 
+    /** Sends any other message to everyone watching a match. Not replayed later. */
+    publish(matchId: string, message: { type: string; [key: string]: unknown }): void {
+      const text = JSON.stringify(message);
+      for (const client of rooms.get(matchId) ?? []) send(client, text);
+    },
+
     close(): void {
       clearInterval(heartbeat);
       for (const socket of wss.clients) socket.close(1012, "Server restarting");

@@ -1,6 +1,7 @@
 import { and, asc, count, eq, gt, max } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { balls, matches } from "../db/schema.js";
+import { scoreOver } from "../predictions/store.js";
 import type { Delivery } from "./score.js";
 import { createMatchScript } from "./script.js";
 import { findTeam } from "./teams.js";
@@ -13,7 +14,13 @@ const SCRIPT_COUNT = 10;
 
 export type BallRow = typeof balls.$inferSelect;
 export type Simulator = ReturnType<typeof createSimulator>;
-type Options = { db: Db; onBall?: (ball: BallRow) => void; intervalMs?: number };
+type Options = {
+  db: Db;
+  onBall?: (ball: BallRow) => void;
+  /** Called when the leaderboard changes: an over was scored or a new round began. */
+  onStandings?: (matchId: string) => void;
+  intervalMs?: number;
+};
 
 type Run = {
   matchId: string;
@@ -30,7 +37,19 @@ type Run = {
 const scriptFor = (round: number, teamA: string, teamB: string) =>
   createMatchScript(((round - 1) % SCRIPT_COUNT) + 1, findTeam(teamA), findTeam(teamB));
 
-export function createSimulator({ db, onBall = () => {}, intervalMs = BALL_INTERVAL_MS }: Options) {
+/** True for the last ball of an over, including one cut short by the end of the innings. */
+function endsOver(script: Delivery[], index: number): boolean {
+  const ball = script[index]!;
+  const next = script[index + 1];
+  return !next || next.over !== ball.over || next.innings !== ball.innings;
+}
+
+export function createSimulator({
+  db,
+  onBall = () => {},
+  onStandings = () => {},
+  intervalMs = BALL_INTERVAL_MS,
+}: Options) {
   const running = new Map<string, Promise<void>>();
   const stopping = new AbortController();
 
@@ -75,6 +94,8 @@ export function createSimulator({ db, onBall = () => {}, intervalMs = BALL_INTER
     }
 
     const ball = await db.transaction(async (tx) => {
+      // Waits for predictions being saved right now, and makes later ones see this ball.
+      await tx.select({ id: matches.id }).from(matches).where(eq(matches.id, run.matchId)).for("update");
       const [saved] = await tx
         .insert(balls)
         .values({ ...script[index]!, matchId: run.matchId, round, seq: run.seq + 1 })
@@ -83,12 +104,14 @@ export function createSimulator({ db, onBall = () => {}, intervalMs = BALL_INTER
       if (saved && startsRound) {
         await tx.update(matches).set({ currentRound: round }).where(eq(matches.id, run.matchId));
       }
+      // Together with the ball, so a crash can't leave an over unscored.
+      if (saved && endsOver(script, index)) await scoreOver(tx, saved);
       return saved;
     });
 
     if (ball) {
-      Object.assign(run, { round, script, index: index + 1, seq: ball.seq });
-      onBall(ball);
+      Object.assign(run, { round, script, index, seq: ball.seq });
+      announce(run, ball);
     } else {
       await catchUp(run);
     }
@@ -112,10 +135,17 @@ export function createSimulator({ db, onBall = () => {}, intervalMs = BALL_INTER
         run.index = 0;
         run.script = scriptFor(ball.round, run.teamA, run.teamB);
       }
-      run.index += 1;
       run.seq = ball.seq;
-      onBall(ball);
+      announce(run, ball);
     }
+  }
+
+  /** Reports the ball at run.index, then moves on to the next one. */
+  function announce(run: Run, ball: BallRow): void {
+    const standingsChanged = run.index === 0 || endsOver(run.script, run.index);
+    run.index += 1;
+    onBall(ball);
+    if (standingsChanged) onStandings(run.matchId);
   }
 
   async function play(run: Run): Promise<void> {

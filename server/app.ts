@@ -9,6 +9,7 @@ import type { Simulator } from "./cricket/simulator.js";
 import type { Db } from "./db/client.js";
 import { handleErrors, HttpError } from "./errors.js";
 import { matchRoutes } from "./matches/routes.js";
+import { predictionRoutes } from "./predictions/routes.js";
 
 type AppOptions = {
   db: Db;
@@ -24,6 +25,7 @@ export function createApp({
   webDir = path.resolve("dist/web"),
 }: AppOptions): Express {
   const tokens = createTokens(jwtSecret);
+  const signedIn = requireAuth(db, tokens);
   const app = express();
   app.disable("x-powered-by");
   // The host puts one proxy in front of us. This makes req.ip the visitor's address.
@@ -41,7 +43,8 @@ export function createApp({
   });
 
   app.use("/api/auth", authRoutes(db, tokens));
-  app.use("/api/matches", matchRoutes({ db, signedIn: requireAuth(db, tokens), simulator }));
+  app.use("/api/matches", matchRoutes({ db, signedIn, simulator }));
+  app.use("/api/matches", predictionRoutes({ db, signedIn }));
 
   app.use("/api", () => {
     throw new HttpError(404, "Not found");

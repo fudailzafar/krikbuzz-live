@@ -100,11 +100,8 @@ export const predictions = pgTable(
     points: integer("points"),
     createdAt: createdAt(),
   },
-  (t) => [
-    // One prediction per fan per over, enforced by the database.
-    primaryKey({ columns: [t.matchId, t.round, t.innings, t.over, t.userId] }),
-    index("predictions_leaderboard_idx").on(t.matchId, t.userId),
-  ],
+  // One prediction per fan per over, enforced by the database.
+  (t) => [primaryKey({ columns: [t.matchId, t.round, t.innings, t.over, t.userId] })],
 );
 
 export const chatMessages = pgTable(
