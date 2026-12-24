@@ -61,6 +61,17 @@ Joining before reading is what closes the gap. If the server read first, a ball 
 
 Without `since`, a client gets live balls only.
 
+## Offline scorecard
+
+After one visit, the app opens without a connection and shows the last score it had. It has two parts:
+
+- **The app itself:** a service worker keeps the page and its files. It always tries the network first, so a new version is never hidden. It uses the saved page only if the network fails or takes more than 4 seconds. A new version is saved only once all its files have arrived.
+- **The score:** the page saves the balls in `localStorage` as they arrive. A service worker can't do this, because it doesn't see WebSocket messages.
+
+The page always says that a saved score is not live, and when it was saved. It hides predictions, chat and questions, which need the server. It tries again every 5 seconds, and goes live without a reload.
+
+Only public match data is saved. The API is never cached, so an old answer can't look like a new one.
+
 ## Predictions
 
 - **Locking:** an over is locked once its first ball is saved. Bowling a ball and saving a prediction both lock the match row, so an over can't start halfway through a prediction being checked. Predictions share the lock, so fans don't block each other.

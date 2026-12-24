@@ -86,6 +86,7 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 | M6 | AI | Built: commentary and Ask the match. Tested with fake AI replies, not yet with a real key |
 | M7 | Product quality | Built: phone and desktop layouts, loading, empty, error and lost-connection states, keyboard use and screen-reader announcements. Not yet tried with a real screen reader. |
 | G2 | AI innings summary | Built. Tested with fake AI replies, not yet with a real key |
+| Bonus | Offline scorecard | Built. Opens the last saved score with the server off. Not yet tried on a real phone |
 
 ## AI usage log
 
@@ -100,3 +101,4 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 | 24 Dec | Claude Code | Wrote AI commentary, the accuracy checks, Ask the match and their tests. |
 | 24 Dec | Claude Code | Reviewed the interface, then fixed the layout, page states, keyboard focus and screen-reader gaps. |
 | 24 Dec | Claude Code | Wrote the innings summary, its accuracy checks and their tests. |
+| 24 Dec | Claude Code | Wrote the offline scorecard, service worker and their tests. |
