@@ -1,35 +1,14 @@
-import { and, asc, eq, gt, gte } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { Router, type RequestHandler } from "express";
-import { z } from "zod";
 import { requireAdmin } from "../auth/middleware.js";
 import { describeResult, scoreInnings } from "../cricket/score.js";
-import type { BallRow, Simulator } from "../cricket/simulator.js";
+import type { Simulator } from "../cricket/simulator.js";
 import type { Db } from "../db/client.js";
 import { balls, matches } from "../db/schema.js";
 import { HttpError } from "../errors.js";
+import { ballsSince, seqParam, toBallMessage } from "./balls.js";
 
-const sinceQuery = z.coerce.number().int().min(0).max(2_147_483_647).default(0);
-
-/** The JSON sent for a ball, both here and over the WebSocket. */
-export function toBallMessage({ matchId, createdAt, ...ball }: BallRow) {
-  return { type: "ball" as const, matchId, ...ball, createdAt: createdAt.toISOString() };
-}
-
-/**
- * Balls after a sequence number, oldest first. Covers the current and previous
- * round only: the demo never ends, so its full history would grow without limit.
- */
-export async function ballsSince(db: Db, match: { id: string; currentRound: number }, since: number) {
-  return db
-    .select()
-    .from(balls)
-    .where(
-      and(eq(balls.matchId, match.id), gt(balls.seq, since), gte(balls.round, match.currentRound - 1)),
-    )
-    .orderBy(asc(balls.seq));
-}
-
-export async function findMatch(db: Db, id: string) {
+async function findMatch(db: Db, id: string) {
   const [match] = await db.select().from(matches).where(eq(matches.id, id));
   if (!match) throw new HttpError(404, "Match not found");
   return match;
@@ -59,6 +38,8 @@ export function matchRoutes({ db, signedIn, simulator }: Options): Router {
     res.json({
       match,
       lastSeq: deliveries.at(-1)?.seq ?? 0,
+      // Connect to /ws with this as "since" to receive the whole current round.
+      roundStartsAfter: (deliveries[0]?.seq ?? 1) - 1,
       innings: [
         ...(first ? [{ team: match.teamA, ...first }] : []),
         ...(second ? [{ team: match.teamB, ...second }] : []),
@@ -68,10 +49,11 @@ export function matchRoutes({ db, signedIn, simulator }: Options): Router {
   });
 
   router.get("/:id/balls", async (req, res) => {
-    const since = sinceQuery.safeParse(req.query.since);
+    const since = seqParam.default(0).safeParse(req.query.since);
     if (!since.success) throw new HttpError(400, "since must be a whole number, 0 or more");
-    const match = await findMatch(db, req.params.id);
-    res.json({ balls: (await ballsSince(db, match, since.data)).map(toBallMessage) });
+    const rows = await ballsSince(db, req.params.id, since.data);
+    if (!rows) throw new HttpError(404, "Match not found");
+    res.json({ balls: rows.map(toBallMessage) });
   });
 
   router.post("/:id/simulate", signedIn, requireAdmin, async (req, res) => {

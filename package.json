@@ -14,6 +14,7 @@
     "start": "node --env-file-if-exists=.env dist/server/index.js",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
     "test": "vitest run",
+    "test:load": "tsx scripts/load-test.ts",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {

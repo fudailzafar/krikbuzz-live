@@ -10,5 +10,5 @@
     "noEmit": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["web/src", "tests", "vite.config.ts", "drizzle.config.ts"]
+  "include": ["web/src", "tests", "scripts", "vite.config.ts", "drizzle.config.ts"]
 }
