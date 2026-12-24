@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { BallMessage } from "../../server/matches/balls";
+import type { ChatMessage } from "../../server/chat/message";
 import type { Leaderboard } from "../../server/predictions/store";
 import { api } from "./api";
 import { followMatch, type FeedStatus } from "./liveFeed";
@@ -22,12 +23,40 @@ export function addBalls(current: readonly BallMessage[], incoming: readonly Bal
   return all;
 }
 
+const CHAT_SHOWN = 100;
+
+/** Adds messages in the order they were saved, without repeats. */
+export function addMessages(current: readonly ChatMessage[], incoming: readonly ChatMessage[]) {
+  const byId = new Map([...current, ...incoming].map((message) => [message.id, message]));
+  return [...byId.values()].sort((a, b) => a.id - b.id).slice(-CHAT_SHOWN);
+}
+
+export type Chat = {
+  messages: ChatMessage[];
+  status: "loading" | "ready" | "error";
+  add: (message: ChatMessage) => void;
+  retry: () => void;
+};
+
 export function useMatch(matchId: string) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [balls, setBalls] = useState<BallMessage[]>([]);
   const [leaderboard, setLeaderboard] = useState<Leaderboard>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [chatStatus, setChatStatus] = useState<Chat["status"]>("loading");
   const [feed, setFeed] = useState<FeedStatus>("connecting");
   const [attempt, setAttempt] = useState(0);
+
+  const loadChat = useCallback(async () => {
+    try {
+      const path = `/matches/${encodeURIComponent(matchId)}/chat`;
+      const history = await api<{ messages: ChatMessage[] }>(path);
+      setMessages((current) => addMessages(current, history.messages));
+      setChatStatus("ready");
+    } catch {
+      setChatStatus((current) => (current === "ready" ? current : "error"));
+    }
+  }, [matchId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,6 +64,8 @@ export function useMatch(matchId: string) {
     let flushTimer: ReturnType<typeof setTimeout> | undefined;
     setState({ status: "loading" });
     setBalls([]);
+    setMessages([]);
+    setChatStatus("loading");
 
     async function open() {
       const path = `/matches/${encodeURIComponent(matchId)}`;
@@ -58,9 +89,15 @@ export function useMatch(matchId: string) {
       stopFeed = followMatch({
         matchId,
         getSince: () => since,
-        onStatus: setFeed,
+        onStatus: (status) => {
+          setFeed(status);
+          // Loaded after joining, so no message falls between the two. Also
+          // brings back what was said while a fan was disconnected.
+          if (status === "live") void loadChat();
+        },
         onMessage: (message) => {
           if (message.type === "leaderboard") setLeaderboard(message.leaderboard);
+          if (message.type === "chat") setMessages((current) => addMessages(current, [message.message]));
           if (message.type !== "ball") return;
           const ball = message;
           since = Math.max(since, ball.seq);
@@ -79,8 +116,13 @@ export function useMatch(matchId: string) {
       clearTimeout(flushTimer);
       stopFeed();
     };
-  }, [matchId, attempt]);
+  }, [matchId, attempt, loadChat]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { state, balls, leaderboard, feed, retry };
+  const add = useCallback(
+    (message: ChatMessage) => setMessages((current) => addMessages(current, [message])),
+    [],
+  );
+  const chat: Chat = { messages, status: chatStatus, add, retry: loadChat };
+  return { state, balls, leaderboard, chat, feed, retry };
 }

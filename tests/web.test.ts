@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { BallMessage } from "../server/matches/balls";
 import { ballMark, ballOutcome } from "../web/src/ballText";
 import { nextOver, overResult } from "../web/src/Predictions";
-import { addBalls } from "../web/src/useMatch";
+import { addBalls, addMessages } from "../web/src/useMatch";
 
 const ball = (changes: Partial<BallMessage>): BallMessage => ({
   type: "ball", matchId: "demo", seq: 1, round: 1, innings: 1, over: 0, ballInOver: 1,
@@ -55,4 +55,10 @@ test("an over's result comes from its balls", () => {
   // The innings ended after over 0, so over 1 was never bowled.
   const nextInnings = [...over, ball({ seq: 7, innings: 2 })];
   expect(overResult(nextInnings, { innings: 1, over: 1 })).toEqual({ state: "notPlayed" });
+});
+
+test("chat stays in order without repeats when history and live messages mix", () => {
+  const message = (id: number) => ({ id, matchId: "demo", userId: "u", name: "A", text: "hi", createdAt: "" });
+  const ids = addMessages([message(3), message(5)], [message(1), message(3), message(4)]).map((m) => m.id);
+  expect(ids).toEqual([1, 3, 4, 5]);
 });

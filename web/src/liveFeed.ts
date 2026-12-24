@@ -1,4 +1,5 @@
 import type { BallMessage } from "../../server/matches/balls";
+import type { ChatMessage } from "../../server/chat/message";
 import type { Leaderboard } from "../../server/predictions/store";
 
 export type FeedStatus = "connecting" | "live" | "reconnecting";
@@ -6,6 +7,7 @@ export type FeedStatus = "connecting" | "live" | "reconnecting";
 export type ServerMessage =
   | BallMessage
   | { type: "leaderboard"; leaderboard: Leaderboard }
+  | { type: "chat"; message: ChatMessage }
   | { type: "heartbeat" };
 
 type Options = {

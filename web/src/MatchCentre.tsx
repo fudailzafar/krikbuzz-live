@@ -10,6 +10,7 @@ import type { BallMessage } from "../../server/matches/balls";
 import { ballKind, ballMark, ballOutcome, dismissalText } from "./ballText";
 import type { FeedStatus } from "./liveFeed";
 import type { User } from "./api";
+import { ChatPanel } from "./ChatPanel";
 import { LeaderboardPanel, Predictions } from "./Predictions";
 import { useMatch, type Match } from "./useMatch";
 
@@ -18,7 +19,7 @@ const FEED_STEP = 30;
 type Props = { matchId: string; user: User | null; onLogIn: () => void };
 
 export function MatchCentre({ matchId, user, onLogIn }: Props) {
-  const { state, balls, leaderboard, feed, retry } = useMatch(matchId);
+  const { state, balls, leaderboard, chat, feed, retry } = useMatch(matchId);
 
   if (state.status === "loading") return <p role="status">Loading the match…</p>;
   if (state.status === "error") {
@@ -31,22 +32,27 @@ export function MatchCentre({ matchId, user, onLogIn }: Props) {
       </div>
     );
   }
+  const chatPanel = <ChatPanel matchId={matchId} chat={chat} user={user} onLogIn={onLogIn} />;
   if (balls.length === 0) {
     return (
-      <section className="panel">
-        <h2>{state.match.title}</h2>
-        <p>
-          {state.match.status === "upcoming"
-            ? "This match hasn't started yet."
-            : "Waiting for the first ball…"}
-        </p>
-      </section>
+      <>
+        <section className="panel">
+          <h2>{state.match.title}</h2>
+          <p>
+            {state.match.status === "upcoming"
+              ? "This match hasn't started yet."
+              : "Waiting for the first ball…"}
+          </p>
+        </section>
+        {chatPanel}
+      </>
     );
   }
   return (
     <LiveMatch match={state.match} balls={balls} feed={feed}>
       <Predictions matchId={matchId} balls={balls} user={user} onLogIn={onLogIn} />
       <LeaderboardPanel rows={leaderboard} user={user} />
+      {chatPanel}
     </LiveMatch>
   );
 }

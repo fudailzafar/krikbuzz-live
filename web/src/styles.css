@@ -382,3 +382,41 @@ tbody th {
 .leaderboard .me {
   color: var(--accent);
 }
+
+.messages {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  height: 18rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: 0.75rem;
+  border-block: 1px solid var(--line);
+}
+
+.message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.message strong {
+  color: var(--text);
+}
+
+.message strong.me {
+  color: var(--accent);
+}
+
+.chat-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+}
+
+.chat-form input {
+  min-width: 0;
+}
+
+.chat-form + .error {
+  margin-top: 0.5rem;
+}
