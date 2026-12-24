@@ -1,14 +1,20 @@
+import { useState } from "react";
 import { AuthForm } from "./AuthForm";
+import { MatchCentre } from "./MatchCentre";
 import { useSession } from "./useSession";
+
+// /?match=exhibition shows the match an admin can start.
+const matchId = new URLSearchParams(location.search).get("match") ?? "demo";
 
 export function App() {
   const { status, user, restore, signIn, signOut } = useSession();
+  const [showLogin, setShowLogin] = useState(false);
 
   return (
     <>
       <header>
         <h1>Krikbuzz Live</h1>
-        {user && (
+        {status === "signedIn" && (
           <div className="account">
             <span>
               {user.name}
@@ -19,19 +25,27 @@ export function App() {
             </button>
           </div>
         )}
+        {status === "signedOut" && (
+          <button type="button" aria-expanded={showLogin} onClick={() => setShowLogin(!showLogin)}>
+            {showLogin ? "Close" : "Log in"}
+          </button>
+        )}
+        {status === "error" && (
+          <button type="button" onClick={restore}>
+            Can't load your account. Try again
+          </button>
+        )}
       </header>
       <main>
-        {status === "loading" && <p role="status">Loading…</p>}
-        {status === "error" && (
-          <div role="alert">
-            <p>Can't reach the server. You're still logged in.</p>
-            <button type="button" onClick={restore}>
-              Try again
-            </button>
-          </div>
+        {status === "signedOut" && showLogin && (
+          <AuthForm
+            onSubmit={async (mode, credentials) => {
+              await signIn(mode, credentials);
+              setShowLogin(false);
+            }}
+          />
         )}
-        {status === "signedOut" && <AuthForm onSubmit={signIn} />}
-        {status === "signedIn" && <p>You're logged in. The live scoreboard is coming next.</p>}
+        <MatchCentre matchId={matchId} />
       </main>
     </>
   );
