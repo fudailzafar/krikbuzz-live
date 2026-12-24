@@ -45,7 +45,14 @@ export function App() {
             }}
           />
         )}
-        <MatchCentre matchId={matchId} />
+        <MatchCentre
+          matchId={matchId}
+          user={user}
+          onLogIn={() => {
+            setShowLogin(true);
+            scrollTo({ top: 0 });
+          }}
+        />
       </main>
     </>
   );

@@ -339,3 +339,46 @@ tbody th {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.buckets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.buckets button {
+  font-weight: 600;
+}
+
+.buckets button[aria-pressed="true"] {
+  border-color: transparent;
+  color: var(--on-accent);
+  background: var(--accent);
+  opacity: 1;
+}
+
+.results {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.leaderboard th[scope="row"],
+.leaderboard thead th:nth-child(2) {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.leaderboard .me {
+  color: var(--accent);
+}

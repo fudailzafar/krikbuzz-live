@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { BallMessage } from "../server/matches/balls";
 import { ballMark, ballOutcome } from "../web/src/ballText";
+import { nextOver, overResult } from "../web/src/Predictions";
 import { addBalls } from "../web/src/useMatch";
 
 const ball = (changes: Partial<BallMessage>): BallMessage => ({
@@ -33,4 +34,25 @@ test.each([
 ] as const)("%o reads as %s", (changes, mark, outcome) => {
   expect(ballMark(ball(changes))).toBe(mark);
   expect(ballOutcome(ball(changes))).toBe(outcome);
+});
+
+test("the next over follows the innings", () => {
+  const six = Array.from({ length: 6 }, (_, i) => ball({ seq: i + 1, ballInOver: i + 1 }));
+  expect(nextOver([])).toEqual({ innings: 1, over: 0 });
+  expect(nextOver(six)).toEqual({ innings: 1, over: 1 });
+  expect(nextOver([ball({ over: 19 })])).toEqual({ innings: 2, over: 0 });
+  expect(nextOver([ball({ over: 19 }), ball({ seq: 2, innings: 2, over: 19 })])).toBeNull();
+  // The chase succeeds in over 1, so there is nothing left to predict.
+  expect(nextOver([ball({ over: 19 }), ball({ seq: 2, innings: 2, runsOffBat: 4 })])).toBeNull();
+});
+
+test("an over's result comes from its balls", () => {
+  const over = Array.from({ length: 6 }, (_, i) => ball({ seq: i + 1, ballInOver: i + 1, runsOffBat: 2 }));
+  const first = { innings: 1, over: 0 };
+  expect(overResult(over.slice(0, 5), first)).toEqual({ state: "live" });
+  expect(overResult(over, first)).toEqual({ state: "done", runs: 12 });
+  expect(overResult(over, { innings: 1, over: 1 })).toEqual({ state: "open" });
+  // The innings ended after over 0, so over 1 was never bowled.
+  const nextInnings = [...over, ball({ seq: 7, innings: 2 })];
+  expect(overResult(nextInnings, { innings: 1, over: 1 })).toEqual({ state: "notPlayed" });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { BallMessage } from "../../server/matches/balls";
+import type { Leaderboard } from "../../server/predictions/store";
 import { api } from "./api";
 import { followMatch, type FeedStatus } from "./liveFeed";
 
@@ -24,6 +25,7 @@ export function addBalls(current: readonly BallMessage[], incoming: readonly Bal
 export function useMatch(matchId: string) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [balls, setBalls] = useState<BallMessage[]>([]);
+  const [leaderboard, setLeaderboard] = useState<Leaderboard>([]);
   const [feed, setFeed] = useState<FeedStatus>("connecting");
   const [attempt, setAttempt] = useState(0);
 
@@ -35,10 +37,14 @@ export function useMatch(matchId: string) {
     setBalls([]);
 
     async function open() {
-      const { match, roundStartsAfter } = await api<{ match: Match; roundStartsAfter: number }>(
-        `/matches/${encodeURIComponent(matchId)}`,
-      );
+      const path = `/matches/${encodeURIComponent(matchId)}`;
+      const [{ match, roundStartsAfter }, standings] = await Promise.all([
+        api<{ match: Match; roundStartsAfter: number }>(path),
+        api<{ leaderboard: Leaderboard }>(`${path}/leaderboard`),
+      ]);
       if (cancelled) return;
+      // Later updates arrive over the WebSocket.
+      setLeaderboard(standings.leaderboard);
       setState({ status: "ready", match });
 
       let since = roundStartsAfter;
@@ -53,7 +59,10 @@ export function useMatch(matchId: string) {
         matchId,
         getSince: () => since,
         onStatus: setFeed,
-        onBall: (ball) => {
+        onMessage: (message) => {
+          if (message.type === "leaderboard") setLeaderboard(message.leaderboard);
+          if (message.type !== "ball") return;
+          const ball = message;
           since = Math.max(since, ball.seq);
           queue.push(ball);
           // A replay can bring hundreds of balls at once. Draw them together.
@@ -73,5 +82,5 @@ export function useMatch(matchId: string) {
   }, [matchId, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { state, balls, feed, retry };
+  return { state, balls, leaderboard, feed, retry };
 }

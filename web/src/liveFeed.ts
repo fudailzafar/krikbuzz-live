@@ -1,12 +1,18 @@
 import type { BallMessage } from "../../server/matches/balls";
+import type { Leaderboard } from "../../server/predictions/store";
 
 export type FeedStatus = "connecting" | "live" | "reconnecting";
+
+export type ServerMessage =
+  | BallMessage
+  | { type: "leaderboard"; leaderboard: Leaderboard }
+  | { type: "heartbeat" };
 
 type Options = {
   matchId: string;
   /** The last ball we have. Read again on every reconnect. */
   getSince: () => number;
-  onBall: (ball: BallMessage) => void;
+  onMessage: (message: ServerMessage) => void;
   onStatus: (status: FeedStatus) => void;
 };
 
@@ -16,7 +22,7 @@ const SILENCE_LIMIT_MS = 25_000;
 const MAX_RETRY_MS = 10_000;
 
 /** Stays connected to a match until the returned function is called. */
-export function followMatch({ matchId, getSince, onBall, onStatus }: Options): () => void {
+export function followMatch({ matchId, getSince, onMessage, onStatus }: Options): () => void {
   let socket: WebSocket | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let failures = 0;
@@ -44,8 +50,7 @@ export function followMatch({ matchId, getSince, onBall, onStatus }: Options): (
     };
     current.onmessage = (event) => {
       expectMessage();
-      const message = JSON.parse(event.data);
-      if (message.type === "ball") onBall(message);
+      onMessage(JSON.parse(event.data));
     };
     current.onclose = lost;
   }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   BALLS_PER_OVER,
   describeResult,
@@ -9,12 +9,16 @@ import {
 import type { BallMessage } from "../../server/matches/balls";
 import { ballKind, ballMark, ballOutcome, dismissalText } from "./ballText";
 import type { FeedStatus } from "./liveFeed";
+import type { User } from "./api";
+import { LeaderboardPanel, Predictions } from "./Predictions";
 import { useMatch, type Match } from "./useMatch";
 
 const FEED_STEP = 30;
 
-export function MatchCentre({ matchId }: { matchId: string }) {
-  const { state, balls, feed, retry } = useMatch(matchId);
+type Props = { matchId: string; user: User | null; onLogIn: () => void };
+
+export function MatchCentre({ matchId, user, onLogIn }: Props) {
+  const { state, balls, leaderboard, feed, retry } = useMatch(matchId);
 
   if (state.status === "loading") return <p role="status">Loading the match…</p>;
   if (state.status === "error") {
@@ -39,12 +43,23 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       </section>
     );
   }
-  return <LiveMatch match={state.match} balls={balls} feed={feed} />;
+  return (
+    <LiveMatch match={state.match} balls={balls} feed={feed}>
+      <Predictions matchId={matchId} balls={balls} user={user} onLogIn={onLogIn} />
+      <LeaderboardPanel rows={leaderboard} user={user} />
+    </LiveMatch>
+  );
 }
 
-type LiveProps = { match: Match; balls: BallMessage[]; feed: FeedStatus };
+type LiveProps = {
+  match: Match;
+  balls: BallMessage[];
+  feed: FeedStatus;
+  /** Panels shown between the scoreboard and the ball feed. */
+  children: ReactNode;
+};
 
-function LiveMatch({ match, balls, feed }: LiveProps) {
+function LiveMatch({ match, balls, feed, children }: LiveProps) {
   const last = balls.at(-1)!;
   const { innings, result } = useMemo(() => {
     const [first, second] = [1, 2].map((number) => {
@@ -101,6 +116,8 @@ function LiveMatch({ match, balls, feed }: LiveProps) {
         </ol>
         <Announcer balls={balls} score={current.score} team={current.team} />
       </section>
+
+      {children}
 
       <BallFeed balls={balls} />
 
