@@ -40,7 +40,7 @@ export function AuthForm({ onSubmit }: Props) {
       )}
       <label>
         Email
-        <input name="email" type="email" autoComplete="email" required />
+        <input id="login-email" name="email" type="email" autoComplete="email" required autoFocus />
       </label>
       <label>
         Password

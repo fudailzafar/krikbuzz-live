@@ -11,7 +11,7 @@ type Props = { matchId: string; chat: Chat; user: User | null; onLogIn: () => vo
 export function ChatPanel({ matchId, chat, user, onLogIn }: Props) {
   const titleId = useId();
   return (
-    <section className="panel" aria-labelledby={titleId}>
+    <section id="chat" tabIndex={-1} className="panel" aria-labelledby={titleId}>
       <h2 id={titleId}>Fan chat</h2>
       {chat.status === "loading" && <p role="status">Loading the chat…</p>}
       {chat.status === "error" && (

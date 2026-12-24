@@ -64,6 +64,7 @@ type Props = {
 export function Predictions({ matchId, balls, user, onLogIn }: Props) {
   const [mine, setMine] = useState<Prediction[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const titleId = useId();
@@ -87,7 +88,7 @@ export function Predictions({ matchId, balls, user, onLogIn }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [matchId, userId, round]);
+  }, [matchId, userId, round, attempt]);
 
   const next = nextOver(balls);
   const own = mine.filter((p) => p.round === round);
@@ -95,7 +96,7 @@ export function Predictions({ matchId, balls, user, onLogIn }: Props) {
   const history = own.filter((p) => !next || !isSameOver(p, next)).slice(-RESULTS_SHOWN).reverse();
 
   async function predict(bucket: Bucket) {
-    if (!next) return;
+    if (!next || saving || chosen) return;
     setSaving(true);
     setError("");
     try {
@@ -116,7 +117,7 @@ export function Predictions({ matchId, balls, user, onLogIn }: Props) {
   }
 
   return (
-    <section className="panel" aria-labelledby={titleId}>
+    <section id="predict" tabIndex={-1} className="panel" aria-labelledby={titleId}>
       <h2 id={titleId}>Predict the next over</h2>
       {!next && <p className="muted">This match is over. The next one starts in a moment.</p>}
       {next && !user && (
@@ -139,23 +140,33 @@ export function Predictions({ matchId, balls, user, onLogIn }: Props) {
                 key={bucket}
                 type="button"
                 aria-pressed={chosen?.bucket === bucket}
-                disabled={saving || Boolean(chosen)}
+                // Not disabled, which would drop the keyboard focus after a pick.
+                aria-disabled={saving || Boolean(chosen)}
                 onClick={() => predict(bucket)}
               >
                 {BUCKET_LABEL[bucket]}
               </button>
             ))}
           </div>
-          <p className="muted small">
-            {chosen
-              ? `You picked ${BUCKET_LABEL[chosen.bucket]}. Good luck!`
-              : "Locks when the over starts. You can't change your pick. 10 points for the right range, 3 for the one next to it."}
+          <p role="status">
+            {chosen && `You picked ${BUCKET_LABEL[chosen.bucket]}. Good luck!`}
           </p>
+          {!chosen && (
+            <p className="muted small">
+              Locks when the over starts. You can't change your pick. 10 points for the right range, 3
+              for the one next to it.
+            </p>
+          )}
         </>
       )}
       <p role="alert" className="error">
         {error || (loadFailed ? "Couldn't load your earlier predictions." : "")}
       </p>
+      {loadFailed && (
+        <button type="button" onClick={() => setAttempt(attempt + 1)}>
+          Load them again
+        </button>
+      )}
       {user && history.length > 0 && (
         <>
           <h3>Your predictions</h3>

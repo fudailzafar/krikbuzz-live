@@ -35,7 +35,7 @@ export function AskPanel({ matchId, user, onLogIn }: Props) {
   }
 
   return (
-    <section className="panel" aria-labelledby={titleId}>
+    <section id="ask" tabIndex={-1} className="panel" aria-labelledby={titleId}>
       <h2 id={titleId}>Ask the match</h2>
       {!user && (
         <>

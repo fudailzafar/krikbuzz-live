@@ -15,9 +15,15 @@ import { ChatPanel } from "./ChatPanel";
 import { LeaderboardPanel, Predictions } from "./Predictions";
 import { useMatch, type Match } from "./useMatch";
 
+const FEED_FIRST = 6;
 const FEED_STEP = 30;
 
-type Props = { matchId: string; user: User | null; onLogIn: () => void };
+type Props = {
+  matchId: string;
+  user: User | null;
+  /** Called with the id of the section to come back to. */
+  onLogIn: (section: string) => void;
+};
 
 export function MatchCentre({ matchId, user, onLogIn }: Props) {
   const { state, balls, commentary, leaderboard, chat, feed, retry } = useMatch(matchId);
@@ -27,35 +33,76 @@ export function MatchCentre({ matchId, user, onLogIn }: Props) {
     return (
       <div role="alert" className="panel">
         <p>{state.message}</p>
-        <button type="button" onClick={retry}>
-          Try again
-        </button>
+        {state.notFound ? (
+          <a href="/">Go to the live match</a>
+        ) : (
+          <button type="button" onClick={retry}>
+            Try again
+          </button>
+        )}
       </div>
     );
   }
-  const chatPanel = <ChatPanel matchId={matchId} chat={chat} user={user} onLogIn={onLogIn} />;
+  const chatPanel = (
+    <ChatPanel matchId={matchId} chat={chat} user={user} onLogIn={() => onLogIn("chat")} />
+  );
   if (balls.length === 0) {
     return (
       <>
-        <section className="panel">
-          <h2>{state.match.title}</h2>
-          <p>
-            {state.match.status === "upcoming"
-              ? "This match hasn't started yet."
-              : "Waiting for the first ball…"}
-          </p>
+        <section id="score" tabIndex={-1} className="panel" aria-labelledby="match-title">
+          <h2 id="match-title">{state.match.title}</h2>
+          <p role="status">{emptyText(state, feed)}</p>
         </section>
         {chatPanel}
       </>
     );
   }
   return (
-    <LiveMatch match={state.match} balls={balls} commentary={commentary} feed={feed}>
-      <Predictions matchId={matchId} balls={balls} user={user} onLogIn={onLogIn} />
-      <LeaderboardPanel rows={leaderboard} user={user} />
-      <AskPanel matchId={matchId} user={user} onLogIn={onLogIn} />
-      {chatPanel}
-    </LiveMatch>
+    <LiveMatch
+      match={state.match}
+      balls={balls}
+      commentary={commentary}
+      feed={feed}
+      predictions={
+        <Predictions matchId={matchId} balls={balls} user={user} onLogIn={() => onLogIn("predict")} />
+      }
+      side={
+        <>
+          {chatPanel}
+          <AskPanel matchId={matchId} user={user} onLogIn={() => onLogIn("ask")} />
+          <LeaderboardPanel rows={leaderboard} user={user} />
+        </>
+      }
+    />
+  );
+}
+
+/** What to say while there are no balls on screen. */
+function emptyText({ match, hasBalls }: { match: Match; hasBalls: boolean }, feed: FeedStatus): string {
+  if (feed === "reconnecting") return "Can't reach the live score. Trying again…";
+  if (hasBalls) return "Loading the score…";
+  return match.status === "upcoming" ? "This match hasn't started yet." : "Waiting for the first ball…";
+}
+
+const SECTIONS = [
+  ["score", "Score"],
+  ["predict", "Predict"],
+  ["balls", "Balls"],
+  ["chat", "Chat"],
+  ["ask", "Ask"],
+  ["scorecard", "Card"],
+] as const;
+
+/** Shown on phones, where the sections are stacked in one long page. */
+function JumpNav() {
+  return (
+    <nav className="jump" aria-label="Match sections">
+      {SECTIONS.map(([id, label]) => (
+        <a key={id} href={`#${id}`}>
+          {label}
+        </a>
+      ))}
+    </nav>
   );
 }
 
@@ -65,11 +112,12 @@ type LiveProps = {
   /** AI lines by ball number. A ball has none until its line is written. */
   commentary: Record<number, string>;
   feed: FeedStatus;
-  /** Panels shown between the scoreboard and the ball feed. */
-  children: ReactNode;
+  predictions: ReactNode;
+  /** Beside the match on wide screens, below the ball feed on phones. */
+  side: ReactNode;
 };
 
-function LiveMatch({ match, balls, commentary, feed, children }: LiveProps) {
+function LiveMatch({ match, balls, commentary, feed, predictions, side }: LiveProps) {
   const last = balls.at(-1)!;
   const { innings, result } = useMemo(() => {
     const [first, second] = [1, 2].map((number) => {
@@ -91,62 +139,69 @@ function LiveMatch({ match, balls, commentary, feed, children }: LiveProps) {
   const thisOver = balls.filter((ball) => ball.innings === last.innings && ball.over === last.over);
 
   return (
-    <>
-      <section className="panel scoreboard" aria-labelledby="match-title">
-        <div className="row">
-          <h2 id="match-title">{match.title}</h2>
-          <FeedBadge feed={feed} finished={result !== null} />
-        </div>
+    <div className="match">
+      <JumpNav />
+      <div className="stack live-part">
+        <section id="score" tabIndex={-1} className="panel scoreboard" aria-labelledby="match-title">
+          <div className="row">
+            <h2 id="match-title">{match.title}</h2>
+            <FeedBadge feed={feed} finished={result !== null} />
+          </div>
+          {feed === "reconnecting" && (
+            <p className="stale">Connection lost. This score may be out of date.</p>
+          )}
 
-        {previous && (
+          {previous && (
+            <p className="muted">
+              {previous.team} {previous.score.runs}/{previous.score.wickets} ({previous.score.overs} ov)
+            </p>
+          )}
+          <p className="batting-team">{current.team}</p>
+          <p className="score">
+            {current.score.runs}/{current.score.wickets}{" "}
+            <span className="overs">({current.score.overs} ov)</span>
+          </p>
           <p className="muted">
-            {previous.team} {previous.score.runs}/{previous.score.wickets} ({previous.score.overs} ov)
+            Run rate {current.score.runRate.toFixed(2)}
+            {previous && !result && ` · ${chaseText(previous.score, current.score)}`}
           </p>
-        )}
-        <p className="batting-team">{current.team}</p>
-        <p className="score">
-          {current.score.runs}/{current.score.wickets}{" "}
-          <span className="overs">({current.score.overs} ov)</span>
-        </p>
-        <p className="muted">
-          Run rate {current.score.runRate.toFixed(2)}
-          {previous && !result && ` · ${chaseText(previous.score, current.score)}`}
-        </p>
-        {result && <p className="result">{result}</p>}
+          {result && <p className="result">{result}</p>}
 
-        <Crease last={last} score={current.score} />
+          <Crease last={last} score={current.score} />
 
-        <h3>This over</h3>
-        <ol className="over">
-          {thisOver.map((ball) => (
-            <li key={ball.seq} className={`mark ${ballKind(ball)}`}>
-              <span aria-hidden="true">{ballMark(ball)}</span>
-              <span className="visually-hidden">{ballOutcome(ball)}</span>
-            </li>
-          ))}
-        </ol>
-        {latestLine && (
-          <p className="latest-line">
-            <span className="ball-number">
-              {latestLine.over}.{latestLine.ballInOver}
-            </span>{" "}
-            {commentary[latestLine.seq]}
-          </p>
-        )}
-        <Announcer balls={balls} score={current.score} team={current.team} />
-      </section>
+          <h3>This over</h3>
+          <ol className="over">
+            {thisOver.map((ball) => (
+              <li key={ball.seq} className={`mark ${ballKind(ball)}`}>
+                <span aria-hidden="true">{ballMark(ball)}</span>
+                <span className="visually-hidden">{ballOutcome(ball)}</span>
+              </li>
+            ))}
+          </ol>
+          {latestLine && (
+            <p className="latest-line">
+              <span className="ball-number">
+                {latestLine.over}.{latestLine.ballInOver}
+              </span>{" "}
+              {commentary[latestLine.seq]}
+            </p>
+          )}
+          <Announcer balls={balls} score={current.score} team={current.team} />
+        </section>
 
-      {children}
+        {predictions}
+        <BallFeed balls={balls} commentary={commentary} />
+      </div>
 
-      <BallFeed balls={balls} commentary={commentary} />
+      <div className="stack side">{side}</div>
 
-      <section className="panel" aria-labelledby="scorecard-title">
+      <section id="scorecard" tabIndex={-1} className="panel scorecard" aria-labelledby="scorecard-title">
         <h2 id="scorecard-title">Scorecard</h2>
         {innings.map(({ team, score }) => (
           <Scorecard key={team} team={team} score={score} open={team === current.team} />
         ))}
       </section>
-    </>
+    </div>
   );
 }
 
@@ -157,12 +212,12 @@ function chaseText(first: InningsScore, second: InningsScore): string {
 }
 
 function FeedBadge({ feed, finished }: { feed: FeedStatus; finished: boolean }) {
-  if (feed === "live") {
-    return <span className="badge live">{finished ? "Finished" : "Live"}</span>;
-  }
+  const live = finished ? "Finished" : "Live";
+  const text = { live, connecting: "Connecting…", reconnecting: "Reconnecting…" }[feed];
+  // Always the same element, as screen readers only announce changes to one they know.
   return (
-    <span className="badge" role="status">
-      {feed === "connecting" ? "Connecting…" : "Reconnecting…"}
+    <span className={feed === "live" ? "badge live" : "badge"} role="status">
+      {text}
     </span>
   );
 }
@@ -218,9 +273,9 @@ function Announcer({ balls, score, team }: { balls: BallMessage[]; score: Inning
 }
 
 function BallFeed({ balls, commentary }: Pick<LiveProps, "balls" | "commentary">) {
-  const [limit, setLimit] = useState(FEED_STEP);
+  const [limit, setLimit] = useState(FEED_FIRST);
   return (
-    <section className="panel" aria-labelledby="feed-title">
+    <section id="balls" tabIndex={-1} className="panel" aria-labelledby="feed-title">
       <h2 id="feed-title">Ball by ball</h2>
       <ol className="feed">
         {balls

@@ -2,14 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import type { BallMessage } from "../../server/matches/balls";
 import type { ChatMessage } from "../../server/chat/message";
 import type { Leaderboard } from "../../server/predictions/store";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import { followMatch, type FeedStatus } from "./liveFeed";
 
 export type Match = { id: string; title: string; teamA: string; teamB: string; status: string };
 type State =
   | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "ready"; match: Match };
+  | { status: "error"; message: string; notFound: boolean }
+  | { status: "ready"; match: Match; hasBalls: boolean };
 
 /** Adds new balls to the round on screen. A new round replaces the old one. */
 export function addBalls(current: readonly BallMessage[], incoming: readonly BallMessage[]) {
@@ -75,14 +75,14 @@ export function useMatch(matchId: string) {
 
     async function open() {
       const path = `/matches/${encodeURIComponent(matchId)}`;
-      const [{ match, roundStartsAfter }, standings] = await Promise.all([
-        api<{ match: Match; roundStartsAfter: number }>(path),
+      const [{ match, roundStartsAfter, lastSeq }, standings] = await Promise.all([
+        api<{ match: Match; roundStartsAfter: number; lastSeq: number }>(path),
         api<{ leaderboard: Leaderboard }>(`${path}/leaderboard`),
       ]);
       if (cancelled) return;
       // Later updates arrive over the WebSocket.
       setLeaderboard(standings.leaderboard);
-      setState({ status: "ready", match });
+      setState({ status: "ready", match, hasBalls: lastSeq > 0 });
 
       let since = roundStartsAfter;
       let queue: BallMessage[] = [];
@@ -126,7 +126,9 @@ export function useMatch(matchId: string) {
     }
 
     open().catch((err: Error) => {
-      if (!cancelled) setState({ status: "error", message: err.message });
+      if (cancelled) return;
+      const notFound = err instanceof ApiError && err.status === 404;
+      setState({ status: "error", message: err.message, notFound });
     });
     return () => {
       cancelled = true;

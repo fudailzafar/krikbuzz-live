@@ -82,7 +82,8 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;
 }
@@ -121,6 +122,11 @@ button:disabled {
 
 .error:empty {
   display: none;
+}
+
+/* Takes no space, but stays in the page so screen readers notice when it fills. */
+[role="status"]:empty {
+  position: absolute;
 }
 
 h3 {
@@ -439,4 +445,99 @@ tbody th {
 .feed .line {
   display: block;
   color: var(--muted);
+}
+
+.stale {
+  font-size: 0.875rem;
+  color: var(--error);
+}
+
+a {
+  color: var(--accent);
+}
+
+/* The browser focuses a whole section after a jump. The jump itself is the feedback. */
+section:focus {
+  outline: none;
+}
+
+.match,
+.stack {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.match > *,
+.stack > * {
+  min-width: 0;
+}
+
+.stack {
+  align-content: start;
+}
+
+.jump {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  margin-inline: -1rem;
+  padding-inline: 0.5rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--page);
+}
+
+.jump a {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 2.75rem;
+  padding-inline: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+
+.jump a:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Keeps a section's title clear of the bar above when jumping to it. */
+section {
+  scroll-margin-top: 3.75rem;
+}
+
+@media (min-width: 60rem) {
+  header,
+  main {
+    max-width: 68rem;
+  }
+
+  .match {
+    grid-template: "live side" auto "card side" 1fr / minmax(0, 1fr) 24rem;
+    align-items: start;
+  }
+
+  .live-part {
+    grid-area: live;
+  }
+
+  .side {
+    grid-area: side;
+  }
+
+  .scorecard {
+    grid-area: card;
+  }
+
+  .jump {
+    display: none;
+  }
+
+  section {
+    scroll-margin-top: 1rem;
+  }
 }
