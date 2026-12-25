@@ -107,8 +107,10 @@ export function createHub({ db, heartbeatMs = HEARTBEAT_MS }: { db: Db; heartbea
 
   return {
     handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
+      // Without a listener, a client that hangs up early would end the whole process.
+      socket.on("error", () => socket.destroy());
       const [path, query] = (req.url ?? "").split("?", 2);
-      if (path !== "/ws") {
+      if (path !== "/ws" && path !== "/ws/") {
         socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
         return;
       }

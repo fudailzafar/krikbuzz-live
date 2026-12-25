@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { connect, type AddressInfo } from "node:net";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import WebSocket from "ws";
@@ -86,6 +86,23 @@ test("fans who join while balls are being bowled miss nothing and see no repeats
   }, 10_000);
 });
 
+test("a client that hangs up early on a wrong address doesn't stop the server", async () => {
+  const { port } = server.address() as AddressInfo;
+  for (let i = 0; i < 20; i++) {
+    await new Promise<void>((resolve) => {
+      const socket = connect(port, "localhost", () => {
+        socket.write("GET /nope HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n", () => {
+          socket.resetAndDestroy();
+          resolve();
+        });
+      });
+      socket.on("error", () => resolve());
+    });
+  }
+  // A crash would show up here as an uncaught error and fail the run.
+  await watch("matchId=demo").opened;
+});
+
 test("a ball bowled during the replay arrives once, after the missed ones", async () => {
   const row = (seq: number) => ({
     matchId: "demo", seq, innings: 1, over: 0, ballInOver: seq,
@@ -151,4 +168,10 @@ test("a connection that stops answering is dropped", async () => {
   const healthy = watch("matchId=demo");
   await dead.closed;
   expect(healthy.socket.readyState).toBe(WebSocket.OPEN);
+});
+
+test("a slash after /ws is accepted", async () => {
+  const socket = new WebSocket(`${base}/ws/?matchId=demo&since=0`);
+  await new Promise((resolve, reject) => socket.once("open", resolve).once("error", reject));
+  socket.close();
 });
