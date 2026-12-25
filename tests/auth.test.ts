@@ -138,6 +138,30 @@ test("the 11th attempt after 10 wrong passwords is blocked", async () => {
   expect((await post("/login", asha)).status).toBe(200);
 });
 
+test("wrong passwords sent all at once are blocked too", async () => {
+  const target = { email: "burst@example.com", password: "wrong" };
+  const all = await Promise.all(Array.from({ length: 40 }, () => post("/login", target)));
+  // At most 3 are checked at the same moment, so 2 can slip past the tenth.
+  expect(all.filter((res) => res.status === 401).length).toBeLessThanOrEqual(12);
+});
+
+test("many right logins to one account at once all work", async () => {
+  const all = await Promise.all(Array.from({ length: 30 }, () => post("/login", asha)));
+  expect(all.every((res) => res.status === 200)).toBe(true);
+});
+
+test("wrong passwords from one visitor do not lock out another behind the same proxy", async () => {
+  const from = (ip: string, password: string) =>
+    fetch(`${api.url}/api/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-real-ip": ip, "x-forwarded-for": `${ip}, 100.64.0.7` },
+      body: JSON.stringify({ email: asha.email, password }),
+    });
+  for (let i = 0; i < 10; i++) await from("203.0.113.9", "wrong");
+  expect((await from("203.0.113.9", asha.password)).status).toBe(429);
+  expect((await from("198.51.100.5", asha.password)).status).toBe(200);
+});
+
 test("a blocked login opens again after 15 minutes", () => {
   let time = 0;
   const limiter = createLoginLimiter(() => time);

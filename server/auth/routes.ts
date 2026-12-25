@@ -7,7 +7,7 @@ import { users } from "../db/schema.js";
 import { HttpError } from "../errors.js";
 import { createLoginLimiter } from "./loginLimiter.js";
 import { requireAuth, type PublicUser } from "./middleware.js";
-import { hashPassword, verifyPassword } from "./password.js";
+import { hashPassword, inTurn, verifyPassword } from "./password.js";
 import type { Tokens } from "./token.js";
 
 const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email").max(254));
@@ -44,7 +44,7 @@ export function authRoutes(db: Db, tokens: Tokens): Router {
     const { email, password, name } = signupBody.parse(req.body);
     const [user] = await db
       .insert(users)
-      .values({ email, name, passwordHash: await hashPassword(password) })
+      .values({ email, name, passwordHash: await inTurn(() => hashPassword(password)) })
       .onConflictDoNothing()
       .returning();
     if (!user) throw new HttpError(409, "An account with this email already exists");
@@ -53,19 +53,22 @@ export function authRoutes(db: Db, tokens: Tokens): Router {
 
   router.post("/login", async (req, res) => {
     const { email, password } = loginBody.parse(req.body);
-    const attemptKey = `${req.ip} ${email}`;
-    if (limiter.isBlocked(attemptKey)) {
-      throw new HttpError(429, "Too many attempts. Try again in 15 minutes");
-    }
-
-    const [user] = await db.select().from(users).where(eq(users.email, email));
-    const matches = await verifyPassword(password, user?.passwordHash ?? (await dummyHash));
-    if (!user || !matches) {
-      limiter.recordFailure(attemptKey);
-      throw new HttpError(401, "Wrong email or password");
-    }
-
-    limiter.clear(attemptKey);
+    // Railway's edge sets X-Real-IP to the visitor and replaces any copy they send.
+    const attemptKey = `${req.get("x-real-ip") ?? req.ip} ${email}`;
+    const [found] = await db.select().from(users).where(eq(users.email, email));
+    // Blocked is checked when the turn comes, so guesses sent together count too.
+    const user = await inTurn(async () => {
+      if (limiter.isBlocked(attemptKey)) {
+        throw new HttpError(429, "Too many attempts. Try again in 15 minutes");
+      }
+      const matches = await verifyPassword(password, found?.passwordHash ?? (await dummyHash));
+      if (!found || !matches) {
+        limiter.recordFailure(attemptKey);
+        throw new HttpError(401, "Wrong email or password");
+      }
+      limiter.clear(attemptKey);
+      return found;
+    });
     res.json({ token: await tokens.sign(user.id), user: toPublic(user) });
   });
 
