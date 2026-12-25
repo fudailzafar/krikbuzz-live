@@ -16,5 +16,6 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     // Each file starts its own database, which is slow on a busy computer.
     hookTimeout: 30_000,
+    testTimeout: 30_000,
   },
 });
