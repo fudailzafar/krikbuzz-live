@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import compression from "compression";
 import { sql } from "drizzle-orm";
 import express, { type Express } from "express";
 import type { Llm } from "./ai/llm.js";
@@ -43,6 +44,8 @@ export function createApp({
   app.disable("x-powered-by");
   // The host puts one proxy in front of us. This makes req.ip the visitor's address.
   app.set("trust proxy", 1);
+  // WebSockets do not pass through here, so live balls are not affected.
+  app.use(compression());
   app.use(express.json({ limit: "16kb" }));
 
   app.get("/api/health", async (_req, res) => {
