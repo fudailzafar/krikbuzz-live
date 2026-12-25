@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 export const isProduction =
-  process.env.NODE_ENV === "production" || Boolean(process.env.RAILWAY_ENVIRONMENT);
+  process.env.NODE_ENV === "production" || Boolean(process.env.RAILWAY_ENVIRONMENT_ID);
 
 function readJwtSecret(): string {
   if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
