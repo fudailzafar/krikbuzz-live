@@ -21,7 +21,7 @@ Open http://localhost:5173.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Server and web app, with reload |
-| `npm test` | All tests |
+| `npm test` | All tests. `tests/contract.test.ts` follows the contract line by line. Set `TEST_DATABASE_URL` to an empty Postgres to also test the prediction lock there |
 | `npm run test:load` | Realtime test with 50 clients against a running server. Add `-- https://your-site` to test a live link |
 | `npm run typecheck` | Type checks |
 | `npm run build && npm start` | Production build on http://localhost:3000 |
@@ -29,7 +29,7 @@ Open http://localhost:5173.
 
 Migrations run when the server starts.
 
-`.env.example` explains each variable. In production, `DATABASE_URL` and `JWT_SECRET` are required and the server won't start without them. `GEMINI_API_KEY` and `GROQ_API_KEY` are optional. Without them there is no commentary, innings summaries show plain facts, "Ask the match" replies that it isn't available, and chat is checked by a blocked-word list only.
+`.env.example` explains each variable. In production, `DATABASE_URL` and `JWT_SECRET` are required and the server won't start without them. `GEMINI_API_KEY` and `GROQ_API_KEY` are optional. Without them there is no commentary, innings summaries show plain facts, "Ask the match" answers only the commonest questions, and chat is checked by our own word list and patterns only.
 
 ## Test logins
 
@@ -54,7 +54,9 @@ A second match, `exhibition`, waits for an admin to start it with `POST /api/mat
 
 `over` is zero-based, like the `over` on every ball. While `"over": 6` is being bowled, the next over is `7`. The app shows this to fans as "8th over".
 
-An over can be predicted until its first ball. The app offers the next over; the API also accepts later overs. Both innings count towards one leaderboard, which starts fresh when the demo begins a new match.
+An over can be predicted until its first ball. The app offers the next over; the API also accepts later overs. After the 20th over of the first innings, the next over is innings 2, over 0. Both innings count towards one leaderboard, which starts fresh when the demo begins a new match.
+
+The first over of a new demo match can't be predicted, because the match begins with its first ball.
 
 ## Fan chat
 
@@ -70,9 +72,9 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 
 ## AI
 
-**Commentary:** each ball gets one line, a few seconds after the ball. It is in `commentary` on the ball if it is already written. Otherwise it follows on the WebSocket as `{"type":"commentary","lines":[{"seq":1,"text":"..."}]}`.
+**Commentary:** the AI writes one line for each ball, up to about 20 seconds after it. A line that fails the accuracy checks is never shown. It is in `commentary` on the ball if it is already written. Otherwise it follows on the WebSocket as `{"type":"commentary","lines":[{"seq":1,"text":"..."}]}`.
 
-**Ask the match:** `POST /api/matches/:id/ask` with `{"question":"..."}` returns `{"answer":"..."}`. It needs a login and allows 10 questions a minute. It covers scores, the chase, players, wickets, overs and rankings for the match being played. It refuses predictions, opinions and anything the data doesn't record, such as shot types or the weather.
+**Ask the match:** `POST /api/matches/:id/ask` with `{"question":"..."}` returns `{"answer":"..."}`. It needs a login and allows 10 questions a minute. It covers scores, the chase, players, wickets, overs and rankings for the match being played. It refuses predictions, opinions and anything the data doesn't record, such as shot types or the weather. If the AI is down, the commonest questions, such as "who is the top scorer?", are still answered. Others get `503`.
 
 **Innings summary:** when an innings ends, fans get a short summary with 3 highlights. `GET /api/matches/:id/summaries` returns the ones for this match and the one before it. New ones arrive on the WebSocket as `{"type":"summary","summary":{...}}`. `byAi` is `false` when the AI was unavailable or inaccurate and the plain facts are shown instead.
 
@@ -105,3 +107,4 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 | 24 Dec | Claude Code | Wrote the innings summary, its accuracy checks and their tests. |
 | 24 Dec | Claude Code | Wrote the offline scorecard, service worker and their tests. |
 | 24 Dec | Claude Code | Did desk research on fans and rival apps, then designed and wrote the new interface described in DESIGN.md. |
+| 25 Dec | Claude Code | Reviewed the whole project, including on a real Postgres and with thousands of clients. Found and fixed a crash, a repeated ball, a stalled match and gaps in the AI checks. The `fix` commits describe each one. |

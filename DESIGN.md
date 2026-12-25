@@ -73,7 +73,7 @@ Phone                          Wide screen
 
 ## The system
 
-Every value is a variable at the top of [styles.css](web/src/styles.css).
+The main values are variables at the top of [styles.css](web/src/styles.css).
 
 | Colour | Day | Night | Used for |
 |---|---|---|---|
