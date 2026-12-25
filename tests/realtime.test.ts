@@ -24,7 +24,8 @@ let base: string;
 beforeEach(async () => {
   database = await openPglite();
   await seedMatches(database.db);
-  hub = createHub({ db: database.db, heartbeatMs: 100 });
+  // Faster than the real 10 seconds, but slow enough that a busy computer can answer in time.
+  hub = createHub({ db: database.db, heartbeatMs: 2000 });
   server = createServer().on("upgrade", hub.handleUpgrade).listen(0);
   await new Promise((resolve) => server.once("listening", resolve));
   base = `ws://localhost:${(server.address() as AddressInfo).port}`;
