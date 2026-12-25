@@ -7,9 +7,10 @@ import { balls, matches } from "../db/schema.js";
 import type { Hub } from "../realtime/hub.js";
 import { describeBall, isAccurate } from "./facts.js";
 
-// Balls that arrive in between share the next request. That is about 8 requests
-// a minute instead of 24, which leaves most of the AI limit for fans.
-const GAP_MS = 8_000;
+// Balls that arrive in between share the next request. That is 4 requests
+// a minute instead of 24. All 10 demo matches need about 400, which should fit
+// in one day of the free AI limit.
+const GAP_MS = 15_000;
 const GAP_AFTER_FAILURE_MS = 30_000;
 const TIMEOUT_MS = 15_000;
 const BATCH_SIZE = 12;
