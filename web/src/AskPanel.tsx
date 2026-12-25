@@ -39,10 +39,11 @@ export function AskPanel({ matchId, user, onLogIn }: Props) {
       <h2 id={titleId}>Ask the match</h2>
       {!user && (
         <>
-          <p>Ask about any score, player or over. Answers come from the match data.</p>
+          <p>Ask the AI about any score, player or over. Every number comes from the match data.</p>
           <button type="button" className="primary" onClick={onLogIn}>
             Log in to ask
           </button>
+          <Examples onPick={onLogIn} />
         </>
       )}
       {user && (
@@ -68,13 +69,7 @@ export function AskPanel({ matchId, user, onLogIn }: Props) {
               Ask
             </button>
           </form>
-          <div className="examples" role="group" aria-label="Example questions">
-            {EXAMPLES.map((example) => (
-              <button key={example} type="button" aria-disabled={asking} onClick={() => void ask(example)}>
-                {example}
-              </button>
-            ))}
-          </div>
+          <Examples disabled={asking} onPick={(example) => void ask(example)} />
         </>
       )}
       <div role="status">
@@ -90,5 +85,17 @@ export function AskPanel({ matchId, user, onLogIn }: Props) {
         {error}
       </p>
     </section>
+  );
+}
+
+function Examples({ disabled = false, onPick }: { disabled?: boolean; onPick: (example: string) => void }) {
+  return (
+    <div className="examples" role="group" aria-label="Example questions">
+      {EXAMPLES.map((example) => (
+        <button key={example} type="button" aria-disabled={disabled} onClick={() => onPick(example)}>
+          {example}
+        </button>
+      ))}
+    </div>
   );
 }

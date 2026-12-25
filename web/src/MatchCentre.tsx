@@ -232,7 +232,10 @@ function BallFeed({ balls, commentary }: Pick<LiveProps, "balls" | "commentary">
   const [limit, setLimit] = useState(FEED_FIRST);
   return (
     <section id="balls" tabIndex={-1} className="panel" aria-labelledby="feed-title">
-      <h2 id="feed-title">Ball by ball</h2>
+      <div className="row">
+        <h2 id="feed-title">Ball by ball</h2>
+        {Object.keys(commentary).length > 0 && <span className="muted small">AI commentary</span>}
+      </div>
       <ol className="feed">
         {balls
           .slice(-limit)
