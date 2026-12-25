@@ -501,6 +501,12 @@ header button {
   color: var(--gold);
 }
 
+.last-ball.wicket strong {
+  padding-inline: 0.5rem;
+  border-radius: var(--radius);
+  background: var(--leather);
+}
+
 @keyframes event {
   from {
     opacity: 0;
@@ -874,7 +880,9 @@ tbody th .small {
   font-weight: 400;
 }
 
-.figures td:nth-child(2) {
+/* Runs for a batter, wickets for a bowler. */
+.figures:not(.bowling) td:nth-child(2),
+.bowling td:nth-child(4) {
   font-weight: 700;
 }
 

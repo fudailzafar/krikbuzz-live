@@ -142,10 +142,17 @@ function LiveMatch({ match, balls, commentary, feed, savedAt, summary, online }:
       const own = balls.filter((ball) => ball.innings === number);
       return own.length > 0 ? scoreInnings(own) : undefined;
     });
+    // Who took each wicket. A run out is nobody's.
+    const wicketsBy = (number: number) =>
+      Object.fromEntries(
+        balls
+          .filter((ball) => ball.innings === number && ball.wicketKind && ball.wicketKind !== "run_out")
+          .map((ball) => [ball.playerOut, ball.bowler]),
+      );
     return {
       innings: [
-        ...(first ? [{ team: match.teamA, score: first }] : []),
-        ...(second ? [{ team: match.teamB, score: second }] : []),
+        ...(first ? [{ team: match.teamA, score: first, wicketsBy: wicketsBy(1) }] : []),
+        ...(second ? [{ team: match.teamB, score: second, wicketsBy: wicketsBy(2) }] : []),
       ],
       result: describeResult(match.teamA, match.teamB, first, second),
     };
@@ -198,8 +205,8 @@ function LiveMatch({ match, balls, commentary, feed, savedAt, summary, online }:
             aria-labelledby="scorecard-title"
           >
             <h2 id="scorecard-title">Scorecard</h2>
-            {innings.map(({ team, score }) => (
-              <Scorecard key={team} team={team} score={score} open={team === current.team} />
+            {innings.map((own) => (
+              <Scorecard key={own.team} {...own} open={own.team === current.team} />
             ))}
           </section>
         </div>
@@ -286,7 +293,22 @@ function OverEnd({ balls, last }: { balls: BallMessage[]; last: BallMessage }) {
   );
 }
 
-function Scorecard({ team, score, open }: { team: string; score: InningsScore; open: boolean }) {
+type ScorecardProps = {
+  team: string;
+  score: InningsScore;
+  /** The bowler who got each batter out. */
+  wicketsBy: Record<string, string>;
+  open: boolean;
+};
+
+/** "caught b Ansari", the way a scorecard puts it. */
+function howOut(kind: string, bowler: string | undefined): string {
+  if (!bowler) return dismissalText(kind);
+  const by = `b ${bowler.split(" ").at(-1)}`;
+  return kind === "bowled" ? by : `${dismissalText(kind)} ${by}`;
+}
+
+function Scorecard({ team, score, wicketsBy, open }: ScorecardProps) {
   return (
     <details open={open}>
       <summary>
@@ -308,7 +330,9 @@ function Scorecard({ team, score, open }: { team: string; score: InningsScore; o
             <tr key={batter.name}>
               <th scope="row">
                 {batter.name}
-                <span className="muted small">{batter.out ? dismissalText(batter.out) : "not out"}</span>
+                <span className="muted small">
+                  {batter.out ? howOut(batter.out, wicketsBy[batter.name]) : "not out"}
+                </span>
               </th>
               <td>{batter.runs}</td>
               <td>{batter.balls}</td>
@@ -319,7 +343,7 @@ function Scorecard({ team, score, open }: { team: string; score: InningsScore; o
         </tbody>
       </table>
       <p className="muted">Extras {score.extras}</p>
-      <table className="figures">
+      <table className="figures bowling">
         <caption className="visually-hidden">Bowling against {team}</caption>
         <thead>
           <tr>
