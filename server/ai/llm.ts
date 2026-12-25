@@ -34,7 +34,9 @@ export function createLlm({ geminiKey, groqKey }: Keys): Llm | null {
     async askJson(request) {
       for (const provider of request.background ? providers.slice(0, 1) : providers) {
         try {
-          return JSON.parse(await provider.ask(request));
+          const reply = await provider.ask(request);
+          // Models sometimes wrap the JSON in a code fence or a short sentence.
+          return JSON.parse(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1));
         } catch (err) {
           if (err instanceof InputRefused) throw err;
           console.warn(`${provider.name} failed:`, (err as Error).message);

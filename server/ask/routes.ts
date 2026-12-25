@@ -9,6 +9,7 @@ import { HttpError } from "../errors.js";
 import { findMatch } from "../matches/find.js";
 import { createRateLimiter } from "../rateLimiter.js";
 import { answerQuery } from "./answer.js";
+import { simpleQuery } from "./simple.js";
 import { QUERY_JSON_SCHEMA, queryRules, querySchema } from "./query.js";
 
 const TIMEOUT_MS = 8_000;
@@ -37,8 +38,6 @@ export function askRoutes({ db, signedIn, llm }: Options): Router {
       res.set("Retry-After", String(wait));
       throw new HttpError(429, `That's a lot of questions. Try again in ${wait} second${wait === 1 ? "" : "s"}.`);
     }
-    if (!llm) throw new HttpError(503, "Ask the match isn't available right now.");
-
     const teams = [findTeam(match.teamA), findTeam(match.teamB)];
     const readBalls = () =>
       db
@@ -46,6 +45,14 @@ export function askRoutes({ db, signedIn, llm }: Options): Router {
         .from(balls)
         .where(and(eq(balls.matchId, match.id), eq(balls.round, match.currentRound)))
         .orderBy(asc(balls.seq));
+
+    // Without a working AI, the commonest questions can still be answered.
+    const answerWithoutAi = async () => {
+      const query = simpleQuery(question);
+      if (!query) throw new HttpError(503, "Ask the match isn't available right now. Try again in a moment.");
+      res.json({ answer: answerQuery(query, await readBalls(), teams) });
+    };
+    if (!llm) return void (await answerWithoutAi());
 
     const before = await readBalls();
     const battingNow = teams[(before.at(-1)?.innings ?? 1) - 1]!.name;
@@ -62,7 +69,7 @@ export function askRoutes({ db, signedIn, llm }: Options): Router {
       if (err instanceof InputRefused) {
         return void res.json({ answer: "I can only answer questions about this match." });
       }
-      throw new HttpError(503, "Ask the match isn't available right now. Try again in a moment.");
+      return void (await answerWithoutAi());
     }
 
     // A reply that doesn't fit the form is refused, not guessed at.

@@ -179,14 +179,25 @@ describe("POST /ask", () => {
     }
   });
 
+  test("a short or lower-case name is matched to one player", async () => {
+    reply({ kind: "player", batter: "sethi" });
+    expect((await question("How did Sethi do?")).body.answer).toMatch(/^Kabir Sethi/);
+  });
+
   test("AI problems give a clear reply", async () => {
     llm = { askJson: async () => Promise.reject(new Error("down")) };
-    expect((await question("score?")).status).toBe(503);
+    expect((await question("How did Sethi do?")).status).toBe(503);
+    // The commonest questions don't need the AI.
+    expect((await question("Who is the top scorer?")).body.answer).toBe(
+      ask({ kind: "rank", metric: "runs", rankBy: "batter", order: "most" }),
+    );
+    expect((await question("Who is the top scorer in the IPL?")).status).toBe(503);
     llm = { askJson: async () => Promise.reject(new InputRefused("x")) };
     expect((await question("something awful")).body.answer).toMatch(/only answer questions about this match/);
     await api.close();
     await start(null);
-    expect((await question("score?")).status).toBe(503);
+    expect((await question("How did Sethi do?")).status).toBe(503);
+    expect((await question("score?")).body.answer).toBe(ask({ kind: "score" }));
   });
 
   test("bad requests are refused, and questions are limited", async () => {

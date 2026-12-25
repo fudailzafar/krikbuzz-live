@@ -18,12 +18,22 @@ const NONE = "none";
 const choice = <T extends string>(values: readonly [T, ...T[]]) =>
   z.enum([...values, NONE]).transform((value) => (value === NONE ? null : (value as T)));
 
+/** Finds the listed name. "sethi" works if only one listed name has that part. */
+function fullName(given: string, names: readonly string[]): string | undefined {
+  const wanted = given.trim().toLowerCase();
+  if (!wanted) return "";
+  const exact = names.find((name) => name.toLowerCase() === wanted);
+  const matching = names.filter((name) => name.toLowerCase().split(" ").includes(wanted));
+  return exact ?? (matching.length === 1 ? matching[0] : undefined);
+}
+
 /** Only names from this match are valid, so a made-up player can't get through. */
 export function querySchema(teams: readonly MatchTeam[]) {
   const nameFrom = (names: readonly string[]) =>
     z
       .string()
-      .refine((name) => name === "" || names.includes(name), "Unknown name")
+      .transform((name) => fullName(name, names))
+      .refine((name) => name !== undefined, "Unknown name")
       .transform((name) => name || null);
   const player = nameFrom(teams.flatMap((team) => team.players));
   const team = nameFrom(teams.map((t) => t.name));
