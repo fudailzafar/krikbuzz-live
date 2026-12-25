@@ -39,6 +39,8 @@ const COMMENTARY_KEPT = 400;
 // How long a slow connection gets before the saved score is shown.
 const SLOW_MS = 4_000;
 const RETRY_MS = 5_000;
+// How long a replay may take before we draw what has arrived so far.
+const REPLAY_LIMIT_MS = 4_000;
 
 /** Adds messages in the order they were saved, without repeats. */
 export function addMessages(current: readonly ChatMessage[], incoming: readonly ChatMessage[]) {
@@ -134,7 +136,10 @@ export function useMatch(matchId: string) {
       let since = roundStartsAfter;
       let queue: BallMessage[] = [];
       let lines: Record<number, string> = {};
+      // The first replay is drawn in one go, or the old scores would race past.
+      let caughtUp = false;
       const flush = () => {
+        caughtUp = true;
         const batch = queue;
         const written = lines;
         queue = [];
@@ -170,8 +175,12 @@ export function useMatch(matchId: string) {
             queue.push(message);
             if (message.commentary) lines[message.seq] = message.commentary;
           } else return;
-          // A replay can bring hundreds of balls at once. Draw them together.
-          flushTimer ??= setTimeout(flush, 0);
+          if (!caughtUp && since >= lastSeq) {
+            caughtUp = true;
+            clearTimeout(flushTimer);
+            flushTimer = undefined;
+          }
+          flushTimer ??= setTimeout(flush, caughtUp ? 0 : REPLAY_LIMIT_MS);
         },
       });
     }
