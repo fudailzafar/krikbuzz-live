@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { InputRefused, type Llm } from "../ai/llm.js";
-import { hasBlockedWord } from "./blockedWords.js";
+import { hasBlockedWord, looksAimed } from "./blockedWords.js";
 
 /** True if the message may be posted. */
 export type Moderator = (text: string) => Promise<boolean>;
@@ -26,13 +26,13 @@ const SCHEMA = {
 const answer = z.object({ verdict: z.enum(["allow", "block"]) });
 
 /**
- * The word list always runs. If the AI is unavailable, a message that passed the
- * list is allowed, so chat keeps working during an AI outage.
+ * The word list always runs. If the AI is unavailable, clear insults and threats
+ * are blocked by pattern and the rest is allowed, so chat keeps working.
  */
 export function createModerator(llm: Llm | null = null): Moderator {
   return async (text) => {
     if (hasBlockedWord(text)) return false;
-    if (!llm) return true;
+    if (!llm) return !looksAimed(text);
     try {
       const reply = await llm.askJson({
         system: RULES,
@@ -44,7 +44,7 @@ export function createModerator(llm: Llm | null = null): Moderator {
     } catch (err) {
       if (err instanceof InputRefused) return false;
       console.warn("Chat message checked by the word list only:", (err as Error).message);
-      return true;
+      return !looksAimed(text);
     }
   };
 }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import WebSocket from "ws";
 import { createLlm, InputRefused } from "../server/ai/llm";
 import { createApp } from "../server/app";
-import { hasBlockedWord } from "../server/chat/blockedWords";
+import { hasBlockedWord, looksAimed } from "../server/chat/blockedWords";
 import { createModerator, type Moderator } from "../server/chat/moderation";
 import { openPglite, type DbHandle } from "../server/db/client";
 import { chatMessages } from "../server/db/schema";
@@ -143,12 +143,29 @@ test("an abusive name can't sign up", async () => {
 test.each([
   "fuck off", "FUCKING hell", "f u c k you", "f.u.c.k", "f*ck", "sh1t you b1tch", "fuuuuck", "fück you",
   "f\u200buck", "you chutiya", "Bhench0d", "तुम चूतिया हो", "go kill yourself", "a55hole",
+  "sh1t", "dickhead", "haramzade", "kamine",
 ])("the word list blocks %s", (text) => expect(hasBlockedWord(text)).toBe(true));
 
 test.each([
   "What a shot!!!", "Bumrah is killing it", "Kill the game now", "Scunthorpe assassin class", "sniggered",
   "4 4 6 4 1 W", "5*6 = 30", "*wow*", "****", "Cook c Dickson b Hancock", "क्या शॉट है", "செம சிக்ஸ்", "a b c d e",
-])("the word list allows %s", (text) => expect(hasBlockedWord(text)).toBe(false));
+  "that shot was sick", "you beauty", "what an idiotic run out", "chutney time",
+])("the word list allows %s", (text) => {
+  expect(hasBlockedWord(text)).toBe(false);
+  expect(looksAimed(text)).toBe(false);
+});
+
+test("with no AI, clear insults and threats are still blocked", async () => {
+  const failing = createModerator({ askJson: async () => Promise.reject(new Error("down")) });
+  for (const moderator of [createModerator(null), failing]) {
+    for (const text of ["you are an idiot", "You’re such a moron", "I will kill you", "tu kutta hai"]) {
+      expect(await moderator(text)).toBe(false);
+    }
+    for (const text of ["kill the game now", "I will beat you on the leaderboard", "this bowling is stupid"]) {
+      expect(await moderator(text)).toBe(true);
+    }
+  }
+});
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const gemini = (text: string) => reply(200, { candidates: [{ content: { parts: [{ text }] } }] });
