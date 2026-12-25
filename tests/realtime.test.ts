@@ -6,8 +6,15 @@ import WebSocket from "ws";
 import { createSimulator, type BallRow } from "../server/cricket/simulator";
 import { openPglite, type DbHandle } from "../server/db/client";
 import { balls } from "../server/db/schema";
+import { ballsSince } from "../server/matches/balls";
 import { createHub, type Hub } from "../server/realtime/hub";
 import { seedMatches } from "../server/seed";
+
+// The real function, but a test can do something before the hub gets the result.
+vi.mock("../server/matches/balls", async (original) => {
+  const real = await original<typeof import("../server/matches/balls")>();
+  return { ...real, ballsSince: vi.fn(real.ballsSince) };
+});
 
 let database: DbHandle;
 let hub: Hub;
@@ -86,6 +93,45 @@ test("fans who join while balls are being bowled miss nothing and see no repeats
   }, 10_000);
 });
 
+const save = async (seq: number): Promise<BallRow> =>
+  (
+    await database.db
+      .insert(balls)
+      .values({
+        matchId: "demo", seq, innings: 1, over: 0, ballInOver: seq,
+        striker: "A", nonStriker: "B", bowler: "C",
+      })
+      .returning()
+  )[0]!;
+
+test("a ball bowled after the replay's read, but before its result, is not lost", async () => {
+  await save(1);
+  const { ballsSince: real } = await vi.importActual<typeof import("../server/matches/balls")>(
+    "../server/matches/balls",
+  );
+  vi.mocked(ballsSince).mockImplementationOnce(async (...args) => {
+    const missed = await real(...args);
+    hub.broadcastBall(await save(2));
+    return missed;
+  });
+  const fan = watch("matchId=demo&since=0");
+  await vi.waitFor(() => expect(fan.heard.length).toBeGreaterThan(0));
+  hub.broadcastBall(await save(3));
+  await vi.waitFor(() => expect(fan.seqs()).toContain(3));
+  expect(fan.seqs()).toEqual([1, 2, 3]);
+});
+
+test("a ball the replay found before it was announced is not sent again", async () => {
+  await save(1);
+  const second = await save(2);
+  const fan = watch("matchId=demo&since=0");
+  await vi.waitFor(() => expect(fan.seqs()).toEqual([1, 2]));
+  hub.broadcastBall(second);
+  hub.broadcastBall(await save(3));
+  await vi.waitFor(() => expect(fan.seqs()).toContain(3));
+  expect(fan.seqs()).toEqual([1, 2, 3]);
+});
+
 test("a client that hangs up early on a wrong address doesn't stop the server", async () => {
   const { port } = server.address() as AddressInfo;
   for (let i = 0; i < 20; i++) {
@@ -104,12 +150,6 @@ test("a client that hangs up early on a wrong address doesn't stop the server", 
 });
 
 test("a ball bowled during the replay arrives once, after the missed ones", async () => {
-  const row = (seq: number) => ({
-    matchId: "demo", seq, innings: 1, over: 0, ballInOver: seq,
-    striker: "A", nonStriker: "B", bowler: "C",
-  });
-  const save = async (seq: number): Promise<BallRow> =>
-    (await database.db.insert(balls).values(row(seq)).returning())[0]!;
   await save(1);
   const second = await save(2);
 

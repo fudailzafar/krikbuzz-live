@@ -20,6 +20,8 @@ type Client = {
   isAlive: boolean;
   /** Live balls that arrive during a replay wait here. Null once caught up. */
   waiting: BallRow[] | null;
+  /** The last ball the replay sent. Announced again up to here, it is a repeat. */
+  replayedTo: number;
 };
 
 export type Hub = ReturnType<typeof createHub>;
@@ -51,16 +53,18 @@ export function createHub({ db, heartbeatMs = HEARTBEAT_MS }: { db: Db; heartbea
    *
    * The client has already joined the room, so a ball bowled during the
    * database read lands in client.waiting. Balls are saved before they are
-   * broadcast, so each one is in the read, in waiting, or in both.
+   * broadcast, so each one is in the read, in waiting, or in both. The read can
+   * even find a ball that is announced after the replay ends, so replayedTo
+   * stays on the client.
    */
   async function replay(matchId: string, since: number, client: Client): Promise<boolean> {
     const missed = await ballsSince(db, matchId, since);
     if (!missed) return false;
     for (const ball of missed) send(client, JSON.stringify(toBallMessage(ball)));
 
-    const lastSent = missed.at(-1)?.seq ?? 0;
+    client.replayedTo = missed.at(-1)?.seq ?? 0;
     for (const ball of client.waiting ?? []) {
-      if (ball.seq > lastSent) send(client, JSON.stringify(toBallMessage(ball)));
+      if (ball.seq > client.replayedTo) send(client, JSON.stringify(toBallMessage(ball)));
     }
     client.waiting = null;
     return true;
@@ -75,7 +79,7 @@ export function createHub({ db, heartbeatMs = HEARTBEAT_MS }: { db: Db; heartbea
       return socket.close(CLOSE_BAD_REQUEST, "matchId is required and since must be a number");
     }
 
-    const client: Client = { socket, isAlive: true, waiting: [] };
+    const client: Client = { socket, isAlive: true, waiting: [], replayedTo: 0 };
     socket.on("pong", () => (client.isAlive = true));
     join(matchId, client);
     try {
@@ -124,7 +128,7 @@ export function createHub({ db, heartbeatMs = HEARTBEAT_MS }: { db: Db; heartbea
       const message = JSON.stringify(toBallMessage(ball));
       for (const client of room) {
         if (client.waiting) client.waiting.push(ball);
-        else send(client, message);
+        else if (ball.seq > client.replayedTo) send(client, message);
       }
     },
 
