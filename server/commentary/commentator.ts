@@ -20,7 +20,9 @@ const RULES = `You write live text commentary for a T20 cricket match.
 
 The input is a JSON list of balls. Write one line for each ball, with the same id. Each line is one lively sentence of at most 18 words.
 
-Use only the facts given for that ball. The data does not record the type of shot or delivery, where the ball went, fielders, the crowd, the weather or the past, so never mention them. Use a number only if it is in the facts for that ball, and only name the batter and bowler given. Vary the wording between balls.`;
+Use only the facts given for that ball. The data does not record the type of shot or delivery, where the ball went, fielders, the crowd, the weather or the past, so never mention them. Use a number only if it is in the facts for that ball, and only name the batter and bowler given. Vary the wording between balls.
+
+Say what happened exactly as "result" says it: a leg bye is not a single, and "caught" is not "bowled". Use the word "out" only for a wicket.`;
 
 const SCHEMA = {
   type: "object",

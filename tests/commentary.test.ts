@@ -29,6 +29,10 @@ test.each([
   ["Four more to Malhar, a boundary!", { runsOffBat: 4 }],
   ["Malhar is out, bowled by Fernandes for 0.", { wicketKind: "bowled", playerOut: "Dev Malhar" }],
   ["That one stays quiet.", {}],
+  ["Malhar blocks it out, straight back to Fernandes. A dot.", {}],
+  ["Out of the park! Six for Malhar.", { runsOffBat: 6 }],
+  ["Malhar is caught off Fernandes for 0.", { wicketKind: "caught", playerOut: "Dev Malhar" }],
+  ["No runs off the bat, but a leg bye makes it 1/0.", { extras: 1, extraType: "leg_bye" }],
 ] as const)("accepts: %s", (line, changes) => expect(accurate(line, changes)).toBe(true));
 
 test.each([
@@ -41,10 +45,29 @@ test.each([
   ["SIX! What a hit.", { runsOffBat: 1 }],
   ["A boundary for Malhar.", { runsOffBat: 2 }],
   ["Malhar is out!", {}],
+  ["Malhar takes a quick single.", {}],
+  ["Dot ball from Fernandes.", { runsOffBat: 1 }],
+  ["Fernandes sends down a wide.", {}],
+  ["No-ball from Fernandes, free hit coming.", { extras: 1, extraType: "wide", isLegal: false }],
+  ["Bowled him! Malhar goes for 0.", { wicketKind: "caught", playerOut: "Dev Malhar" }],
+  ["Malhar is run out for 0.", { wicketKind: "lbw", playerOut: "Dev Malhar" }],
+  ["Fernandes completes a maiden.", {}],
+  ["Malhar has 1 off 1 and it is 1/1.", { runsOffBat: 1 }], // the score is 1/0
   ["Sethi pushes for a single.", { runsOffBat: 1 }], // the other batter
   ["Kohli would be proud of that. ".repeat(8), {}], // too long
   ["", {}],
 ] as const)("rejects: %s", (line, changes) => expect(accurate(line, changes)).toBe(false));
+
+test("a batter who passes fifty has reached fifty, on 51 too", () => {
+  const before = Array.from({ length: 45 }, () => ball({ runsOffBat: 1 }));
+  const innings = [...before, ball({ runsOffBat: 6 })];
+  const says = (line: string, balls: Delivery[]) => isAccurate(line, balls.at(-1)!, describeBall(0, balls), TEAMS);
+  for (const line of ["Fifty for Malhar with a six!", "SIX! That is his half-century."]) {
+    expect(says(line, innings)).toBe(true);
+    expect(says(line, [...innings, ball({ runsOffBat: 6 })])).toBe(false);
+  }
+  expect(says("SIX! That is his century.", innings)).toBe(false);
+});
 
 test("the facts match the scoreboard", () => {
   const facts = describeBall(3, [ball({ runsOffBat: 4 }), ball({ ballInOver: 2, runsOffBat: 1 })]);
