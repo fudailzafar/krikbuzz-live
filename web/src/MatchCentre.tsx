@@ -14,7 +14,7 @@ import { BallMark, ballStyle } from "./ballStyle";
 import { Board, ScoreStrip } from "./Board";
 import { ChatPanel } from "./ChatPanel";
 import { describe, OversChart, overTotals } from "./OversChart";
-import { LeaderboardPanel, Predictions } from "./Predictions";
+import { LeaderboardPanel, Predictions, type LastMatch } from "./Predictions";
 import { SummaryPanel } from "./SummaryPanel";
 import { useMatch, type Match } from "./useMatch";
 
@@ -32,6 +32,13 @@ type Props = {
 
 export function MatchCentre({ matchId, user, onLogIn }: Props) {
   const { state, balls, commentary, leaderboard, chat, summaries, feed, retry } = useMatch(matchId);
+  const match = state.status === "ready" ? state.match : null;
+  const finished = useMemo(() => match && finalResult(match, balls), [match, balls]);
+  // Kept when the next match starts, which clears the balls and the leaderboard.
+  const [lastMatch, setLastMatch] = useState<LastMatch | null>(null);
+  useEffect(() => {
+    if (finished) setLastMatch({ ...finished, leaderboard });
+  }, [finished, leaderboard]);
 
   if (state.status === "loading") return <p role="status" className="page-note">Loading the match…</p>;
   if (state.status === "error") {
@@ -75,7 +82,11 @@ export function MatchCentre({ matchId, user, onLogIn }: Props) {
         predict: (
           <>
             <Predictions matchId={matchId} balls={balls} user={user} onLogIn={() => onLogIn("predict")} />
-            <LeaderboardPanel rows={leaderboard} user={user} />
+            <LeaderboardPanel
+              rows={leaderboard}
+              user={user}
+              lastMatch={lastMatch?.round === balls.at(-1)!.round - 1 ? lastMatch : null}
+            />
           </>
         ),
         chat: chatPanel,
@@ -83,6 +94,15 @@ export function MatchCentre({ matchId, user, onLogIn }: Props) {
       }}
     />
   );
+}
+
+/** The result and round of a finished match, or null while it is being played. */
+function finalResult(match: Match, balls: BallMessage[]) {
+  const last = balls.at(-1);
+  if (last?.innings !== 2) return null;
+  const [first, second] = [1, 2].map((n) => scoreInnings(balls.filter((ball) => ball.innings === n)));
+  const result = describeResult(match.teamA, match.teamB, first, second);
+  return result && { round: last.round, result };
 }
 
 /** What to say while there are no balls on screen. */

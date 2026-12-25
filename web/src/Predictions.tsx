@@ -15,6 +15,7 @@ type Prediction = Over & { round: number; bucket: Bucket; points: number | null 
 
 const BUCKET_LABEL: Record<Bucket, string> = { "0-5": "0–5", "6-10": "6–10", "11+": "11+" };
 const RESULTS_SHOWN = 5;
+const LEADERS_SHOWN = 10;
 
 function ordinal(n: number): string {
   const suffix = n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
@@ -222,11 +223,25 @@ function resultText(prediction: Prediction, result: OverResult) {
   return { open: "Waiting", live: "In play", notPlayed: "Not bowled" }[result.state];
 }
 
-export function LeaderboardPanel({ rows, user }: { rows: Leaderboard; user: User | null }) {
+/** How the match before this one ended, for fans who watched it. */
+export type LastMatch = { round: number; result: string; leaderboard: Leaderboard };
+
+type LeaderboardProps = { rows: Leaderboard; user: User | null; lastMatch: LastMatch | null };
+
+export function LeaderboardPanel({ rows, user, lastMatch }: LeaderboardProps) {
   const titleId = useId();
+  // The leaders, and the fan's own place if it is further down.
+  const shown = rows.filter((row, i) => i < LEADERS_SHOWN || row.userId === user?.id);
+  const mine = lastMatch?.leaderboard.find((row) => row.userId === user?.id);
   return (
     <section className="panel" aria-labelledby={titleId}>
       <h2 id={titleId}>Leaderboard</h2>
+      {lastMatch && (
+        <p>
+          Last match: {lastMatch.result}.
+          {mine && ` You came ${ordinal(mine.rank)} with ${mine.points} points.`}
+        </p>
+      )}
       {rows.length === 0 ? (
         <p className="muted">Points appear here when a predicted over ends.</p>
       ) : (
@@ -239,7 +254,7 @@ export function LeaderboardPanel({ rows, user }: { rows: Leaderboard; user: User
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {shown.map((row) => (
               <tr key={row.userId} className={row.userId === user?.id ? "me" : undefined}>
                 <td>{row.rank}</td>
                 <th scope="row">

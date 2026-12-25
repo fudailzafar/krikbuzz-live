@@ -4,7 +4,7 @@ import { balls, matches, predictions, users } from "../db/schema.js";
 import { HttpError } from "../errors.js";
 import { BUCKETS, pointsFor, type Bucket } from "./points.js";
 
-const LEADERBOARD_SIZE = 50;
+const LEADERBOARD_SIZE = 200;
 
 /** The database, or a transaction in progress. */
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
