@@ -127,7 +127,13 @@ export function Predictions({ matchId, balls, user, onLogIn }: Props) {
   return (
     <section id="predict" tabIndex={-1} className="panel" aria-labelledby={titleId}>
       <h2 id={titleId}>Predict the next over</h2>
-      {!next && <p className="muted">This match is over. The next one starts in a moment.</p>}
+      {!next && (
+        <p className="muted">
+          {inningsFinished(balls, 2)
+            ? "This match is over. The next one starts in a moment."
+            : "This is the last over. You can predict again when the next match starts."}
+        </p>
+      )}
       {next && !user && (
         <>
           <p>Guess the runs in each over and climb the leaderboard.</p>
