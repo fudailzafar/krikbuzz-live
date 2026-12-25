@@ -154,7 +154,8 @@ function LiveMatch({ match, balls, commentary, feed, savedAt, summary, online }:
             aria-current={tab === id || undefined}
             onClick={() => {
               setTab(id);
-              if (boardGone) boardEnd.current?.scrollIntoView();
+              // Chat and Ask need the height. The strip keeps the score in sight.
+              if (boardGone || id === "chat" || id === "ask") boardEnd.current?.scrollIntoView();
             }}
           >
             {label}

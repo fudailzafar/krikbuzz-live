@@ -600,6 +600,11 @@ header button {
   .match[data-tab="ask"] :is(.view-live, .view-scorecard, .view-chat) {
     display: none !important;
   }
+
+  /* Tall enough for a short tab to scroll the board away, which brings in the strip. */
+  .match {
+    min-height: calc(100dvh - 2 * var(--strip));
+  }
 }
 
 /* Predictions */
@@ -920,8 +925,8 @@ tbody th .small {
   min-width: 0;
 }
 
-.inline-form + .error {
-  margin-top: 0.5rem;
+.error:has(+ .inline-form) {
+  margin-bottom: 0.5rem;
 }
 
 .examples {

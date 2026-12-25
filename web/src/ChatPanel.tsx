@@ -115,6 +115,10 @@ function ChatForm({ matchId, onSent }: { matchId: string; onSent: (message: Chat
 
   return (
     <form onSubmit={send}>
+      {/* Above the box, as a phone's keyboard covers what is below it. */}
+      <p id={errorId} role="alert" className="error">
+        {error}
+      </p>
       <div className="inline-form">
         <input
           aria-label="Message"
@@ -132,9 +136,6 @@ function ChatForm({ matchId, onSent }: { matchId: string; onSent: (message: Chat
           {sending ? "Sending…" : "Send"}
         </button>
       </div>
-      <p id={errorId} role="alert" className="error">
-        {error}
-      </p>
     </form>
   );
 }
