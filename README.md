@@ -96,6 +96,8 @@ Anyone can read the chat. Logged-in fans can post up to 300 characters.
 
 ## AI usage log
 
+Claude Code is the only AI tool used to build this project. It wrote the code, tests and docs. I chose the order of the features, asked for the redesign and the full review, set up the hosting keys and passwords, and checked both logins on the live link. The app itself uses Gemini, with Groq as a backup.
+
 | Date | Tool | Used for |
 |---|---|---|
 | 23 Dec | Claude Code | Planning the stack and schedule. Wrote the project setup, database schema, health check and tests from that plan. |
